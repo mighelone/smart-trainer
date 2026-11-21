@@ -22,7 +22,6 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections import deque
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import TracebackType
@@ -58,7 +57,6 @@ class Engine:
 
     Attributes:
         settings (Settings): User settings, shared with the components.
-        messages (deque[str]): User-facing status messages, shared by the components.
         selector (SourceSelector): Resolves readings into snapshots.
         controller (TrainerController): Trainer control logic.
         speed (VirtualSpeed): The rider's speed on the virtual road.
@@ -77,7 +75,6 @@ class Engine:
     """
 
     settings: Settings
-    messages: deque[str]
     selector: SourceSelector
     controller: TrainerController
     speed: VirtualSpeed
@@ -117,7 +114,6 @@ class Engine:
         Returns:
             Engine: A ready engine; enter it with ``async with`` to run it.
         """
-        messages: deque[str] = deque(maxlen=20)
         selector = SourceSelector()
         guard = SpiralGuard() if settings.erg_spiral_guard else None
         controller = TrainerController(
@@ -155,13 +151,12 @@ class Engine:
             on_action=on_action,
         )
 
-        sync = SyncService(settings, messages, connections or (lambda: []), ride_active)
-        store = SessionStore(sessions or sessions_dir(), sync, messages)
-        calibration = CalibrationService(devices, controller, messages, ride_active)
-        ride = Ride(settings, controller, store, messages, tick_s, blocker=calibration.ride_blocker)
+        sync = SyncService(settings, connections or (lambda: []), ride_active)
+        store = SessionStore(sessions or sessions_dir(), sync)
+        calibration = CalibrationService(devices, controller, ride_active)
+        ride = Ride(settings, controller, store, tick_s, blocker=calibration.ride_blocker)
         return cls(
             settings=settings,
-            messages=messages,
             selector=selector,
             controller=controller,
             speed=VirtualSpeed(rider_kg=lambda: settings.weight_kg, cda_m2=lambda: settings.cda_m2),
