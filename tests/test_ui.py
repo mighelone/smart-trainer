@@ -367,7 +367,7 @@ async def test_manual_control_sets_the_trainer_target(user: User, engine):
     [
         (Mode.ERG, {"min": 50, "max": 600, "step": 5}),
         (Mode.SLOPE, {"min": -10, "max": 20, "step": 0.5}),
-        (Mode.RESISTANCE, {"min": 1, "max": 16, "step": 1}),
+        (Mode.RESISTANCE, {"min": 1, "max": 38, "step": 1}),
     ],
 )
 async def test_manual_slider_range_is_numeric_for_each_mode(user: User, engine, mode, expected):
@@ -542,33 +542,41 @@ async def test_shift_buttons_are_hidden_in_erg_mode(user: User, engine):
 @pytest.mark.parametrize("virtual_shifting", [False, True])
 async def test_shift_buttons_step_the_resistance(user: User, engine, virtual_shifting):
     engine.set_virtual_shifting(virtual_shifting)
-    engine.controller.set_target(Mode.RESISTANCE, 25.0)
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
     await user.open("/")
     await user.should_see(marker="shift-up", retries=20)
-    await user.should_see("Level 10/16", retries=20)
+    await user.should_see("Level 25/38", retries=20)
     user.find(marker="shift-up").click()
-    await user.should_see("Level 11/16", retries=20)
-    await user.should_not_see("30%")
+    await user.should_see("Level 26/38", retries=20)
+    await user.should_not_see("27%")
     engine.controller.shift(-2)  # as a Click press does, outside the page
-    await user.should_see("Level 9/16", retries=20)
+    await user.should_see("Level 24/38", retries=20)
     slider = user.find(marker="manual-slider").elements.pop()
     assert isinstance(slider, ui.slider)
     for _ in range(20):
-        if slider.value == 9:
+        if slider.value == 24:
             break
         await asyncio.sleep(0.1)
-    assert slider.value == 9 and engine.controller.target_for(Mode.RESISTANCE) == 20
+    assert slider.value == 24 and engine.controller.target_for(Mode.RESISTANCE) == 21.5
 
 
-@pytest.mark.parametrize(("level", "resistance"), [(1, 0.0), (12, 40.0), (16, 100.0)])
+@pytest.mark.parametrize(("level", "resistance"), [(1, 0.0), (30, 42.0), (38, 100.0)])
 async def test_manual_slider_sets_a_resistance_level(user: User, engine, level, resistance):
-    engine.controller.set_target(Mode.RESISTANCE, 25.0)
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
     await user.open("/")
     slider = user.find(marker="manual-slider").elements.pop()
     assert isinstance(slider, ui.slider)
     slider.value = level
     assert engine.controller.target_for(Mode.RESISTANCE) == resistance
-    await user.should_see(f"Level {level}/16", retries=20)
+    await user.should_see(f"Level {level}/38", retries=20)
+
+
+async def test_refresh_keeps_a_resistance_between_two_levels(user: User, engine):
+    engine.controller.set_target(Mode.RESISTANCE, 25.0)  # e.g. set before the levels changed
+    await user.open("/")
+    await user.should_see("Level 25/38", retries=20)  # nearest: 24 %
+    await asyncio.sleep(0.6)  # let the refresh timer run
+    assert engine.controller.target_for(Mode.RESISTANCE) == 25.0
 
 
 @pytest.mark.parametrize(("keys", "gear"), [("+", 9), ("=", 9), ("-", 7), ("++-", 9), ("x", 8)])

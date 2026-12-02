@@ -255,10 +255,11 @@ class RidePage:
         Args:
             value (float): Slider value (percent, grade or watts depending on mode).
         """
-        controller = self.controller
-        target = slider_target(controller.mode, value)
-        if target != controller.target_for(controller.mode):  # the refresh sync isn't a change
-            controller.set_target(controller.mode, target)
+        controller, mode = self.controller, self.controller.mode
+        # The refresh moves the slider to the current target: that isn't a change, and must not
+        # snap a resistance between two levels to the nearest one.
+        if value != slider_value(mode, controller.target_for(mode)):
+            controller.set_target(mode, slider_target(mode, value))
 
     async def do_finish(self, dialog: ui.dialog, upload: bool) -> None:
         """Finish the ride and notify the result.
