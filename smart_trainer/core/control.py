@@ -244,7 +244,7 @@ class TrainerController:
         """
         self.mode = Mode.RESISTANCE
         self.erg_target = 150.0
-        self.resistance_pct = 24.0  # %, one of RESISTANCE_LEVELS
+        self.resistance_pct = 7.5  # %, level 15: an easy start, a few shifts from a Z2 ride
         self.slope_pct = 0.0
         self.use_pedals = True
         self.matcher = PowerMatcher(cfg)

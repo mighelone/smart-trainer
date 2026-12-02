@@ -282,6 +282,12 @@ def test_a_resistance_between_levels_gets_the_nearest(resistance, level):
     assert resistance_level(resistance) == level
 
 
+def test_resistance_starts_at_level_15():
+    controller = TrainerController(PowerMatch())
+    assert controller.target_for(Mode.RESISTANCE) == 7.5
+    assert resistance_level(controller.target_for(Mode.RESISTANCE)) == 15
+
+
 def test_resistance_levels_step_like_a_cassette():
     assert RESISTANCE_LEVELS[0] == 0 and RESISTANCE_LEVELS[-1] == 100
     pairs = list(itertools.pairwise(RESISTANCE_LEVELS))

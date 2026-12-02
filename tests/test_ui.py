@@ -180,6 +180,8 @@ class _OutboxCounter:
 
 async def test_riding_sends_only_what_changed(user: User, engine):
     """Chips aren't rebuilt and the chart isn't resent: only changed tile values go out."""
+    # keeps the fake rider in one power zone: a zone change recolours the tile
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
     await user.open("/")
     user.find("Start").click()
     await asyncio.sleep(1.5)  # first chart draw and first chip refresh
