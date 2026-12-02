@@ -180,10 +180,16 @@ class _OutboxCounter:
 
 async def test_riding_sends_only_what_changed(user: User, engine):
     """Chips aren't rebuilt and the chart isn't resent: only changed tile values go out."""
-    # keeps the fake rider in one power zone: a zone change recolours the tile
-    engine.controller.set_target(Mode.RESISTANCE, 24.0)
+    # A zone change recolours the power tile: hold 132 W, the middle of zone 2 (110-150 W)
+    engine.controller.set_target(Mode.RESISTANCE, 30.0)
     await user.open("/")
     user.find("Start").click()
+    for _ in range(100):  # the fake rider builds up from the lower default resistance
+        if (engine.snapshot.power_avg or 0) > 125:
+            break
+        await asyncio.sleep(0.1)
+    else:
+        raise AssertionError("the power never settled")
     await asyncio.sleep(1.5)  # first chart draw and first chip refresh
     assert user.client is not None
     sent = _OutboxCounter(user.client)
