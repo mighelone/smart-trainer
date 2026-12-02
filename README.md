@@ -38,7 +38,14 @@ uv run smart-trainer --fake   # demo mode with simulated devices (separate data,
 uv run smart-trainer --native # desktop window (pywebview)
 uv run smart-trainer --lan    # also reachable from an iPad/phone at http://<your-mac>.local:8080
 uv run smart-trainer --mini   # start as a small always-on-top overlay (implies --native)
+uv run smart-trainer --native --debug   # log details too, to investigate a problem
 ```
+
+### Log
+With `--native` (and in the Mac app) the log is written to
+`~/Library/Application Support/SmartTrainer/logs/smart-trainer.log`, about 6 MB at most;
+otherwise it goes to the terminal. `--debug` adds details such as each command sent to the
+trainer and how fast it answered: use it if the trainer keeps disconnecting.
 
 ### Watching Netflix, YouTube, … while riding
 Press the **mini overlay** button (next to Settings in the header) to shrink the window to a
