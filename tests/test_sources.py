@@ -49,7 +49,7 @@ def test_assignment_applies_power_source():
 def test_snapshot_prefers_pedals_and_averages():
     snap = _selector().create_snapshot(BOTH, now=100.0)
     assert (snap.power, snap.power_source) == (200, PEDALS)
-    assert (snap.cadence, snap.speed_kmh, snap.hr) == (90, 30, 140)
+    assert (snap.cadence, snap.measured_speed_kmh, snap.hr) == (90, 30, 140)
     assert snap.pedal_power == 200 and snap.trainer_power == 210
     assert snap.power_avg == snap.pedal_avg == 210  # mean of 220, 210, 200
     assert snap.trainer_avg == 210

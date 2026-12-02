@@ -106,7 +106,7 @@ class SettingsPage:
 
     # ------------------------------------------------------------- build
     def _build_profile(self) -> None:
-        """Build the rider profile section (FTP, weight and profile sync)."""
+        """Build the rider profile section (FTP, weight, CdA and profile sync)."""
         st = self.st
         profile_sources = self.sync_service.with_capability(Capability.PROFILE)
         source = " or ".join(c.name for c in profile_sources) or "your training platform"
@@ -114,6 +114,14 @@ class SettingsPage:
         self.sync = ui.switch(f"Sync FTP, zones and weight from {source}", value=st.sync_profile)
         self.ftp = ui.number("FTP (W)", value=st.ftp, min=50, max=600, step=1).mark("ftp")
         self.weight = ui.number("Weight (kg)", value=st.weight_kg, min=30, max=200, step=0.5)
+        self.cda = (
+            ui.number("CdA (m²)", value=st.cda_m2, min=0.1, max=1.0, step=0.01)
+            .mark("cda")
+            .tooltip(
+                "Air resistance, used for the speed: about 0.25 in an aero position, 0.32 on the "
+                "hoods, 0.40 upright. Lower is faster"
+            )
+        )
         self.summary = ui.label("").classes("hint whitespace-pre-line")
         self.sync_btn = ui.button("Sync now", icon="sync", on_click=self.sync_now).props(
             "color=secondary"
@@ -237,6 +245,8 @@ class SettingsPage:
                 changes["ftp"] = int(self.ftp.value)
             if self.weight.value is not None:
                 changes["weight_kg"] = float(self.weight.value)
+        if self.cda.value is not None:
+            changes["cda_m2"] = float(self.cda.value)
         power_match = {}
         if self.max_off.value is not None:
             power_match["max_offset_w"] = float(self.max_off.value)

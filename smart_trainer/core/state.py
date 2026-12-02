@@ -109,7 +109,10 @@ class Snapshot:
     Attributes:
         power (float | None): Effective power in watts.
         cadence (float | None): Cadence in rpm.
-        speed_kmh (float | None): Speed in km/h.
+        speed_kmh (float | None): Virtual speed in km/h (see :mod:`smart_trainer.core.speed`):
+            what is shown and recorded.
+        measured_speed_kmh (float | None): Speed in km/h measured by the trainer or a speed
+            sensor: what the virtual gears need.
         hr (int | None): Heart rate in bpm.
         balance_left (float | None): Left pedal power balance in percent.
         trainer_power (float | None): Power reported by the trainer in watts.
@@ -127,6 +130,7 @@ class Snapshot:
     power: float | None = None
     cadence: float | None = None
     speed_kmh: float | None = None
+    measured_speed_kmh: float | None = None
     hr: int | None = None
     balance_left: float | None = None
     trainer_power: float | None = None

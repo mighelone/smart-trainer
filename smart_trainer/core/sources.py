@@ -169,7 +169,7 @@ class SourceSelector:
         power_candidates = [assignment.power_id, trainer]
         power, power_source = self._first("power", power_candidates, now)
         cadence, _ = self._first("cadence", [assignment.get(Role.CADENCE), *power_candidates], now)
-        speed_kmh, _ = self._first("speed_kmh", [assignment.get(Role.SPEED), trainer], now)
+        measured_speed, _ = self._first("speed_kmh", [assignment.get(Role.SPEED), trainer], now)
         hr, _ = self._first("hr", [assignment.get(Role.HR), trainer], now)
         warnings = []
         if pedals and power_source == trainer:
@@ -177,7 +177,7 @@ class SourceSelector:
         return Snapshot(
             power=power,
             cadence=cadence,
-            speed_kmh=speed_kmh,
+            measured_speed_kmh=measured_speed,
             hr=int(hr) if hr is not None else None,
             balance_left=self.value(assignment.power_id, "balance_left", now),
             trainer_power=self.value(trainer, "power", now),

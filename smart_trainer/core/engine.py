@@ -23,7 +23,7 @@ import contextlib
 import logging
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -36,6 +36,7 @@ from smart_trainer.core.ride import MAX_TICK_DT_S, Ride
 from smart_trainer.core.sessions import SessionStore
 from smart_trainer.core.shifting import VirtualGearbox
 from smart_trainer.core.sources import SourceSelector
+from smart_trainer.core.speed import VirtualSpeed
 from smart_trainer.core.state import Snapshot
 from smart_trainer.sync.service import ConnectionsFactory, SyncService
 
@@ -59,6 +60,7 @@ class Engine:
         messages (deque[str]): User-facing status messages, shared by the components.
         selector (SourceSelector): Resolves readings into snapshots.
         controller (TrainerController): Trainer control logic.
+        speed (VirtualSpeed): The rider's speed on the virtual road.
         devices (DeviceHub): Active devices and their roles.
         sync (SyncService): Training-platform sync.
         store (SessionStore): Recorded sessions.
@@ -77,6 +79,7 @@ class Engine:
     messages: deque[str]
     selector: SourceSelector
     controller: TrainerController
+    speed: VirtualSpeed
     devices: DeviceHub
     sync: SyncService
     store: SessionStore
@@ -145,6 +148,7 @@ class Engine:
             messages=messages,
             selector=selector,
             controller=controller,
+            speed=VirtualSpeed(rider_kg=lambda: settings.weight_kg, cda_m2=lambda: settings.cda_m2),
             devices=devices,
             sync=sync,
             store=store,
@@ -259,7 +263,7 @@ class Engine:
         now_mono = now_mono if now_mono is not None else time.monotonic()
         dt = self._elapsed_since_last_tick(now_mono)
         assignment = self.devices.assignment
-        snapshot = self.snapshot = self.selector.create_snapshot(assignment)
+        snapshot = self.snapshot = self._with_speed(self.selector.create_snapshot(assignment), dt)
         self.ride.tick(snapshot, now_wall, dt)
         if self.calibration.suspends_control(assignment.trainer_id):
             return  # never send resistance commands while the trainer spins down
@@ -271,6 +275,25 @@ class Engine:
         )
         self._control.add_done_callback(_log_control_failure)
         await asyncio.wait({self._control}, timeout=self.control_wait_s)
+
+    def _with_speed(self, snapshot: Snapshot, dt: float) -> Snapshot:
+        """Advance the virtual speed and add it to a snapshot.
+
+        A manual pause stops the bike. An auto-pause doesn't: the rider stopped pedalling
+        and coasts (the recorder adds no distance then).
+
+        Args:
+            snapshot (Snapshot): The measured metrics.
+            dt (float): Seconds since the previous tick.
+
+        Returns:
+            Snapshot: The snapshot with its virtual speed.
+        """
+        if self.ride.active and self.ride.manual_pause:
+            self.speed.stop()
+        else:
+            self.speed.update(snapshot.power_mean, self.controller.road_grade_pct, dt)
+        return replace(snapshot, speed_kmh=self.speed.speed_kmh)
 
     def _elapsed_since_last_tick(self, now_mono: float) -> float:
         """Measure the time since the previous tick and remember this one.

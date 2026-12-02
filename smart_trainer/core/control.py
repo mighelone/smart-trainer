@@ -365,6 +365,17 @@ class TrainerController:
         return self.slope_pct
 
     @property
+    def road_grade_pct(self) -> float:
+        """Grade of the road being ridden: the one set in slope mode, flat in the others.
+
+        Virtual gears don't change it, though they change the grade sent to the trainer.
+
+        Returns:
+            float: Grade in %.
+        """
+        return self.slope_pct if self.mode == Mode.SLOPE else 0.0
+
+    @property
     def erg_released(self) -> bool:
         """Whether the ERG target is let go because the cadence collapsed.
 
@@ -397,7 +408,7 @@ class TrainerController:
         if self.mode == Mode.RESISTANCE:
             return Mode.RESISTANCE, self.resistance_pct
         if self.gearbox is not None:
-            return Mode.SLOPE, self.gearbox.grade_for(self.slope_pct, snapshot.speed_kmh)
+            return Mode.SLOPE, self.gearbox.grade_for(self.slope_pct, snapshot.measured_speed_kmh)
         return Mode.SLOPE, self.slope_pct
 
     def _released(self, snapshot: Snapshot, now: float | None) -> bool:
