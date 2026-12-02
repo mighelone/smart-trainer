@@ -398,14 +398,25 @@ async def test_settings_save_updates_profile_and_power_matching(user: User, engi
     settings.sync_profile = False
     power_match = engine.controller.matcher.cfg
     await user.open("/settings")
-    for marker, value in (("ftp", 265), ("max-offset", 45)):
+    for marker, value in (("ftp", 265), ("max-offset", 45), ("cda", 0.28)):
         field = user.find(marker=marker).elements.pop()
         assert isinstance(field, ui.number)
         field.value = value
     user.find(marker="save-settings").click()
     await user.should_see("Settings saved")
-    assert settings.ftp == 265
+    assert settings.ftp == 265 and settings.cda_m2 == 0.28
     assert power_match.max_offset_w == 45  # the controller sees the change right away
+
+
+async def test_cda_is_saved_while_the_profile_is_synced(user: User, engine):
+    engine.settings.sync_profile = True
+    await user.open("/settings")
+    cda = user.find(marker="cda").elements.pop()
+    assert isinstance(cda, ui.number)
+    cda.value = 0.4
+    user.find(marker="save-settings").click()
+    await user.should_see("Settings saved")
+    assert engine.settings.cda_m2 == 0.4
 
 
 async def test_start_rides_the_selected_workout(user: User, engine):

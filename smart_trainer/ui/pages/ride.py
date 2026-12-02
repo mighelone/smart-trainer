@@ -375,7 +375,9 @@ class RidePage:
         geared = gearbox is not None and mode == Mode.SLOPE
         self.gear_label.set_visibility(geared)
         if gearbox is not None and geared:
-            self.gear_label.set_text(gear_text(gearbox, controller.slope_pct, snap.speed_kmh))
+            self.gear_label.set_text(
+                gear_text(gearbox, controller.slope_pct, snap.measured_speed_kmh)
+            )
 
     def refresh_chart(self) -> None:
         """Send the new live power and heart-rate points to the chart."""

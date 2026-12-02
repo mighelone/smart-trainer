@@ -82,6 +82,7 @@ class Settings(BaseModel):
     Attributes:
         ftp (int): Functional threshold power in watts.
         weight_kg (float): Rider weight in kilograms.
+        cda_m2 (float): Rider's aerodynamic drag area CdA in m², for the virtual speed.
         power_source (str): Preferred power source, ``"pedals"`` or ``"trainer"``.
         devices (dict[str, PairedDevice]): Paired devices by device id.
         role_assignment (dict[str, str]): Device id assigned to each role.
@@ -105,6 +106,8 @@ class Settings(BaseModel):
 
     ftp: int = 250
     weight_kg: float = 75.0
+    # m²; 0.32 is a rider on the hoods. The bounds span a time trial tuck to a cargo bike.
+    cda_m2: float = Field(default=0.32, ge=0.1, le=1.0)
     power_source: str = "pedals"  # "pedals" | "trainer"
     devices: dict[str, PairedDevice] = Field(default_factory=dict)  # device id -> paired device
     role_assignment: dict[str, str] = Field(default_factory=dict)  # role -> device id

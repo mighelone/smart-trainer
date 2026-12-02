@@ -10,6 +10,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+### Added
+- **Settings → Rider profile → CdA** sets your air resistance, for the speed below (0.32 m² to
+  start with: a rider on the hoods).
+
 ### Changed
 - In **Resistance** mode the ride page shows the level in large type between the − and + buttons,
   e.g. **25/38**, instead of a slider and a percentage: level 1 is no resistance, level 38 the
@@ -18,6 +22,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
   shift is about 12 % harder than the last, so it feels alike at any effort. At the bottom the
   levels go up in 0.5 % steps (0 to 6.5 %), the finest the trainer takes, for fine-tuning an
   easy ride. Resistance starts at level 15 (7.5 %) instead of 25 %.
+- **Speed and distance** are now what your power would give on a real road, from your weight,
+  CdA and, in **Slope** mode, the slope (flat otherwise). Before, they came from the trainer and
+  depended on the gear. They aren't comparable with earlier rides. Without a power reading you
+  coast to a stop. The resistance is unchanged.
 
 ## [0.5.0] - 2026-12-01
 

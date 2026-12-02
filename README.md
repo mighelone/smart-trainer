@@ -57,6 +57,7 @@ Turn it on in System Settings → Privacy & Security → Bluetooth.
 ## First setup
 1. **Settings:** enter your intervals.icu API key (intervals.icu → Settings → Developer Settings). The key is stored in the macOS Keychain.
    Your FTP (the Ride indoor FTP when set), weight, and power and HR zones are then synced from intervals.icu at every launch and with **Sync now**.
+   Set **CdA** (your air resistance) for a realistic speed: about 0.25 m² in an aero position, 0.32 on the hoods, 0.40 upright.
    To enter FTP and weight by hand instead, turn off *Sync FTP, zones and weight from intervals.icu*.
 2. **Devices:** wake up the devices (pedal a few turns, put on the strap), then press **Scan**.
    - Zwift Hub → *Use as trainer*

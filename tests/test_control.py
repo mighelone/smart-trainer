@@ -233,7 +233,7 @@ def geared(trainer) -> TrainerController:
 
 
 async def test_slope_is_sent_for_the_virtual_gear(geared, trainer):
-    snap = Snapshot(cadence=90, power=200, speed_kmh=30.0)
+    snap = Snapshot(cadence=90, power=200, measured_speed_kmh=30.0)
     await geared.apply(snap, connected=True, now=0.0)
     assert _last(trainer) == ("slope", 2.0)  # real gear: the road grade itself
     geared.shift(2)
@@ -243,11 +243,29 @@ async def test_slope_is_sent_for_the_virtual_gear(geared, trainer):
     assert expected > 2.0
 
 
+async def test_gears_use_the_measured_speed_not_the_virtual_one(geared):
+    geared.shift(2)
+    _, grade = geared.compute(Snapshot(speed_kmh=10.0, measured_speed_kmh=30.0))
+    assert grade == geared.gearbox.grade_for(2.0, 30.0)
+    assert grade != geared.gearbox.grade_for(2.0, 10.0)
+
+
+@pytest.mark.parametrize(
+    ("mode", "grade"), [(Mode.SLOPE, 2.0), (Mode.RESISTANCE, 0.0), (Mode.ERG, 0.0)]
+)
+def test_the_road_is_flat_outside_slope_mode(geared, mode, grade):
+    geared.shift(3)  # a gear changes what is sent, not the road
+    geared.set_mode(mode)
+    assert geared.road_grade_pct == grade
+
+
 async def test_erg_ignores_shifts(geared, trainer):
     geared.set_target(Mode.ERG, 220.0)
     assert not geared.shifting
     geared.shift(3)
-    await geared.apply(Snapshot(cadence=90, power=200, speed_kmh=30.0), connected=True, now=0.0)
+    await geared.apply(
+        Snapshot(cadence=90, power=200, measured_speed_kmh=30.0), connected=True, now=0.0
+    )
     assert _last(trainer) == ("erg", 220.0)
     geared.set_target(Mode.SLOPE, 2.0)
     assert geared.gearbox is not None and geared.gearbox.gear == NEUTRAL_GEAR
@@ -326,7 +344,7 @@ async def test_without_a_gearbox_shifting_does_nothing(trainer):
     controller.trainer = cast(ControllableTrainer, trainer)
     controller.set_target(Mode.SLOPE, 2.0)
     controller.shift(2)
-    await controller.apply(Snapshot(cadence=90, speed_kmh=30.0), connected=True, now=0.0)
+    await controller.apply(Snapshot(cadence=90, measured_speed_kmh=30.0), connected=True, now=0.0)
     assert not controller.shifting and _last(trainer) == ("slope", 2.0)
 
 
