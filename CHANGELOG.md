@@ -10,6 +10,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
 ### Added
 - `--debug` logs details such as each command sent to the trainer and how fast it answered, to
   investigate problems like a trainer that keeps disconnecting.
@@ -190,10 +192,11 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 - Mac app (Apple Silicon) as a DMG, built and attached to GitHub Releases by the release workflow.
 - Installation guide ([INSTALL.md](INSTALL.md)).
 
-[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.6.0...HEAD
 [0.1.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.1.0
 [0.2.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.2.0
 [0.3.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.3.0
 [0.4.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.4.0
 [0.4.1]: https://github.com/mighelone/smart-trainer/releases/tag/v0.4.1
 [0.5.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.5.0
+[0.6.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.6.0
