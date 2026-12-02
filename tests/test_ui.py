@@ -180,6 +180,8 @@ class _OutboxCounter:
 
 async def test_riding_sends_only_what_changed(user: User, engine):
     """Chips aren't rebuilt and the chart isn't resent: only changed tile values go out."""
+    # keeps the fake rider in one power zone: a zone change recolours the tile
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
     await user.open("/")
     user.find("Start").click()
     await asyncio.sleep(1.5)  # first chart draw and first chip refresh
@@ -367,7 +369,7 @@ async def test_manual_control_sets_the_trainer_target(user: User, engine):
     [
         (Mode.ERG, {"min": 50, "max": 600, "step": 5}),
         (Mode.SLOPE, {"min": -10, "max": 20, "step": 0.5}),
-        (Mode.RESISTANCE, {"min": 0, "max": 100, "step": 1}),
+        (Mode.RESISTANCE, {"min": 0, "max": 100, "step": 0.5}),
     ],
 )
 async def test_manual_slider_range_is_numeric_for_each_mode(user: User, engine, mode, expected):
@@ -542,21 +544,35 @@ async def test_shift_buttons_are_hidden_in_erg_mode(user: User, engine):
 @pytest.mark.parametrize("virtual_shifting", [False, True])
 async def test_shift_buttons_step_the_resistance(user: User, engine, virtual_shifting):
     engine.set_virtual_shifting(virtual_shifting)
-    engine.controller.set_target(Mode.RESISTANCE, 25.0)
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
     await user.open("/")
     await user.should_see(marker="shift-up", retries=20)
+    await user.should_see("25/38", retries=20)
     user.find(marker="shift-up").click()
-    await user.should_see("30%", retries=20)
-    await user.should_not_see(marker="gear")
+    await user.should_see("26/38", retries=20)
+    await user.should_not_see("27%")
     engine.controller.shift(-2)  # as a Click press does, outside the page
-    await user.should_see("20%", retries=20)
-    slider = user.find(marker="manual-slider").elements.pop()
-    assert isinstance(slider, ui.slider)
-    for _ in range(20):
-        if slider.value == 20:
-            break
-        await asyncio.sleep(0.1)
-    assert slider.value == 20 and engine.controller.target_for(Mode.RESISTANCE) == 20
+    await user.should_see("24/38", retries=20)
+    assert engine.controller.target_for(Mode.RESISTANCE) == 21.5
+    await user.should_not_see(marker="gear")
+
+
+async def test_the_slider_is_hidden_in_resistance_mode(user: User, engine):
+    engine.controller.set_target(Mode.RESISTANCE, 24.0)
+    await user.open("/")
+    await user.should_see(marker="level", retries=20)
+    await user.should_not_see(marker="manual-slider", retries=20)
+    engine.controller.set_target(Mode.SLOPE, 2.0)
+    await user.should_see(marker="manual-slider", retries=20)
+    await user.should_not_see(marker="level", retries=20)
+
+
+async def test_refresh_keeps_a_resistance_between_two_levels(user: User, engine):
+    engine.controller.set_target(Mode.RESISTANCE, 25.0)  # e.g. set before the levels changed
+    await user.open("/")
+    await user.should_see("25/38", retries=20)  # nearest: 24 %
+    await asyncio.sleep(0.6)  # let the refresh timer run
+    assert engine.controller.target_for(Mode.RESISTANCE) == 25.0
 
 
 @pytest.mark.parametrize(("keys", "gear"), [("+", 9), ("=", 9), ("-", 7), ("++-", 9), ("x", 8)])

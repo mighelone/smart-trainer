@@ -323,14 +323,14 @@ async def test_shifter_presses_step_the_resistance(tmp_path):
         shifter = fake.FakeShifter(world=world)
         engine.devices.add(shifter, [Role.SHIFTER])
         engine.ride.start(None)
-        engine.controller.set_target(Mode.RESISTANCE, 25.0)
+        engine.controller.set_target(Mode.RESISTANCE, 24.0)
         await _ride(engine, 2, 1_700_000_000)
-        assert (trainer.mode, trainer.value) == ("resistance", 25.0)
+        assert (trainer.mode, trainer.value) == ("resistance", 24.0)
         for button in (ObcButton.SHIFT_UP, ObcButton.SHIFT_UP, ObcButton.SHIFT_DOWN):
             shifter.press(button)
         shifter.hold(ObcButton.SHIFT_UP, repeats=30)  # held: one more step, not 30
         await _ride(engine, 2, 1_700_000_002)
-        assert (trainer.mode, trainer.value) == ("resistance", 40.0)  # 25-30-40-30-40
+        assert (trainer.mode, trainer.value) == ("resistance", 30.0)  # 24-27-30-27-30
 
 
 async def test_only_the_assigned_shifter_shifts():

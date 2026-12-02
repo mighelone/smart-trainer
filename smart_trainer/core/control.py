@@ -99,10 +99,31 @@ SPIRAL_RESUME_S = 2.0
 SPIRAL_RELEASE_SLOPE = 0.0  # what the trainer gets while released: a flat road
 
 # Resistance levels a shift moves between in resistance mode, in % of the trainer's range.
-# Like the cogs of a cassette the steps grow with the level: at low power (where riders sit
-# around 5-20 %) a fixed 5 % step was too coarse to fine-tune the effort, while near the top
-# small steps would take many presses. The trainer takes 0.5 % units, so all are sent exactly.
-RESISTANCE_LEVELS = (0, 2, 4, 6, 8, 10, 13, 16, 20, 25, 30, 40, 50, 65, 80, 100)
+# Like the cogs of a 12-speed road cassette, each level is about 12 % harder than the one
+# below (rounded to 0.5 %), so a shift feels alike at any effort. Below ~6.5 % that ratio would
+# be a step under 0.5 %, the smallest the trainer takes (see `cmd_set_target_resistance`), so
+# the bottom moves in 0.5 % steps. Every level is sent exactly.
+RESISTANCE_LEVELS = (
+    *(step / 2 for step in range(14)),  # 0, 0.5 … 6.5
+    *(7.5, 8.5, 9.5, 10.5, 12.0, 13.5, 15.0, 17.0, 19.0, 21.5, 24.0, 27.0, 30.0, 33.5),
+    *(37.5, 42.0, 47.0, 52.5, 59.0, 66.0, 74.0, 83.0, 93.0, 100.0),
+)
+RESISTANCE_LEVEL_COUNT = len(RESISTANCE_LEVELS)
+
+
+def resistance_level(level_pct: float) -> int:
+    """The level shown to the rider for a resistance: 1 (0 %) to :data:`RESISTANCE_LEVEL_COUNT`.
+
+    A resistance between two levels gets the nearest one.
+
+    Args:
+        level_pct (float): Resistance in %.
+
+    Returns:
+        int: The 1-based level.
+    """
+    index = min(range(RESISTANCE_LEVEL_COUNT), key=lambda i: abs(RESISTANCE_LEVELS[i] - level_pct))
+    return index + 1
 
 
 def next_resistance(level_pct: float, steps: int) -> float:
@@ -223,7 +244,7 @@ class TrainerController:
         """
         self.mode = Mode.RESISTANCE
         self.erg_target = 150.0
-        self.resistance_pct = 25.0
+        self.resistance_pct = 7.5  # %, level 15: an easy start, a few shifts from a Z2 ride
         self.slope_pct = 0.0
         self.use_pedals = True
         self.matcher = PowerMatcher(cfg)
@@ -300,7 +321,13 @@ class TrainerController:
         """
         if self.mode == Mode.RESISTANCE:
             self.resistance_pct = next_resistance(self.resistance_pct, steps)
-            log.info("shift %+d in resistance: %g %%", steps, self.resistance_pct)
+            log.info(
+                "shift %+d in resistance: level %d/%d (%g %%)",
+                steps,
+                resistance_level(self.resistance_pct),
+                RESISTANCE_LEVEL_COUNT,
+                self.resistance_pct,
+            )
         elif self.gearbox is not None and self.shifting:
             self.gearbox.shift(steps)
             log.info("shift %+d in slope: gear %d", steps, self.gearbox.gear)

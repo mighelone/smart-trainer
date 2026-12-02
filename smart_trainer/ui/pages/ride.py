@@ -8,7 +8,7 @@ from nicegui import ui
 from nicegui.events import KeyEventArguments
 
 from smart_trainer.config import Settings
-from smart_trainer.core.control import Mode
+from smart_trainer.core.control import RESISTANCE_LEVEL_COUNT, Mode, resistance_level
 from smart_trainer.core.ride import RideState
 from smart_trainer.core.shifting import GEAR_COUNT, VirtualGearbox
 from smart_trainer.core.state import Snapshot
@@ -22,12 +22,14 @@ from smart_trainer.ui.widgets.cues import CuePlayer
 from smart_trainer.ui.widgets.text import fmt, fmt_time, next_step_text, step_title
 from smart_trainer.ui.widgets.tiles import Tile
 
-MANUAL_UNIT = {"resistance": "%", "slope": "% grade", "erg": " W"}
-# Slider range per manual mode: resistance in %, slope in % grade, ERG in watts. Numbers, not
+# Unit of the value next to the slider; resistance has no slider, only its level.
+MANUAL_UNIT = {"slope": "% grade", "erg": " W"}
+# Slider range per manual mode: resistance in % (hidden: the rider shifts levels,
+# 0.5 % apart at the finest), slope in % grade, ERG in watts. Numbers, not
 # a props string: `props("min=50")` sends "50" and Quasar's drag maths (`min + ratio * span`)
 # then concatenates strings and throws, leaving the slider stuck mid-drag.
 MANUAL_SLIDER = {
-    Mode.RESISTANCE: {"min": 0, "max": 100, "step": 1},
+    Mode.RESISTANCE: {"min": 0, "max": 100, "step": 0.5},
     Mode.SLOPE: {"min": -10, "max": 20, "step": 0.5},
     Mode.ERG: {"min": 50, "max": 600, "step": 5},
 }
@@ -190,6 +192,7 @@ class RidePage:
                 "color=secondary round dense"
             ).tooltip("Easier (-)").mark("shift-down")
             self.gear_label = ui.label("").classes("control-value").mark("gear")
+            self.level_label = ui.label("").classes("level-value").mark("level")
             ui.button(icon="add", on_click=lambda: self.controller.shift(1)).props(
                 "color=secondary round dense"
             ).tooltip("Harder (+)").mark("shift-up")
@@ -353,17 +356,23 @@ class RidePage:
             snap (Snapshot): Latest metrics (the speed the virtual gears depend on).
         """
         self.manual_box.set_visibility(manual)
-        controller = self.controller
-        self.slider_label.set_text(
-            f"{controller.target_for(controller.mode):g}{MANUAL_UNIT[controller.mode.value]}"
-        )
-        if manual and self.mode.value != controller.mode.value:
-            self.mode.value = controller.mode.value
-        if manual and self.slider.value != controller.target_for(controller.mode):
-            self.slider.value = controller.target_for(controller.mode)  # moved by a shift
-        gearbox = controller.gearbox
+        controller, mode = self.controller, self.controller.mode
+        target = controller.target_for(mode)
+        has_slider = mode != Mode.RESISTANCE
+        self.slider.set_visibility(has_slider)
+        self.slider_label.set_visibility(has_slider)
+        if has_slider:
+            self.slider_label.set_text(f"{target:g}{MANUAL_UNIT[mode.value]}")
+        if manual and self.mode.value != mode.value:
+            self.mode.value = mode.value
+        if manual and self.slider.value != target:
+            self.slider.value = target  # moved by a shift
         self.gear_box.set_visibility(controller.shifting)
-        geared = gearbox is not None and controller.mode == Mode.SLOPE
+        self.level_label.set_visibility(not has_slider)
+        if not has_slider:
+            self.level_label.set_text(f"{resistance_level(target)}/{RESISTANCE_LEVEL_COUNT}")
+        gearbox = controller.gearbox
+        geared = gearbox is not None and mode == Mode.SLOPE
         self.gear_label.set_visibility(geared)
         if gearbox is not None and geared:
             self.gear_label.set_text(gear_text(gearbox, controller.slope_pct, snap.speed_kmh))

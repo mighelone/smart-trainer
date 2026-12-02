@@ -14,6 +14,7 @@ from smart_trainer.core.control import (
     SpiralGuard,
     TrainerController,
     next_resistance,
+    resistance_level,
 )
 from smart_trainer.core.shifting import NEUTRAL_GEAR, VirtualGearbox
 from smart_trainer.core.state import Snapshot
@@ -262,28 +263,49 @@ def test_each_resistance_level_shifts_to_its_neighbours(index):
 
 @pytest.mark.parametrize(
     ("level", "steps", "expected"),
-    [(30.0, -2, 20.0), (5.0, 2, 8.0), (100.0, 3, 100.0), (0.0, -3, 0.0), (17.5, 0, 17.5)],
+    [(30.0, -2, 24.0), (5.0, 2, 6.0), (100.0, 3, 100.0), (0.0, -3, 0.0), (17.5, 0, 17.5)],
 )
 def test_next_resistance_moves_one_level_per_step(level, steps, expected):
     assert next_resistance(level, steps) == expected
 
 
-def test_resistance_levels_are_finer_at_low_resistance():
+@pytest.mark.parametrize("index", range(len(RESISTANCE_LEVELS)))
+def test_each_resistance_level_has_its_number(index):
+    resistance = RESISTANCE_LEVELS[index]
+    assert resistance_level(resistance) == index + 1
+
+
+@pytest.mark.parametrize(
+    ("resistance", "level"), [(25.0, 25), (32.0, 28), (0.7, 2), (-5.0, 1), (120.0, 38)]
+)
+def test_a_resistance_between_levels_gets_the_nearest(resistance, level):
+    assert resistance_level(resistance) == level
+
+
+def test_resistance_starts_at_level_15():
+    controller = TrainerController(PowerMatch())
+    assert controller.target_for(Mode.RESISTANCE) == 7.5
+    assert resistance_level(controller.target_for(Mode.RESISTANCE)) == 15
+
+
+def test_resistance_levels_step_like_a_cassette():
     assert RESISTANCE_LEVELS[0] == 0 and RESISTANCE_LEVELS[-1] == 100
-    gaps = [high - low for low, high in itertools.pairwise(RESISTANCE_LEVELS)]
-    assert gaps == sorted(gaps) and max(gaps[:5]) <= 2  # 2 % steps up to 10 %
+    pairs = list(itertools.pairwise(RESISTANCE_LEVELS))
+    assert all(high - low >= 0.5 and (high * 2).is_integer() for low, high in pairs)
+    ratios = [high / low for low, high in pairs if low >= 6.5]
+    assert all(1.07 <= ratio <= 1.16 for ratio in ratios)  # about 12 % harder per shift
 
 
 @pytest.mark.parametrize(
     ("start", "steps", "expected"),
     [
-        (25.0, [1], 30.0),
-        (25.0, [-1, -1], 16.0),
-        (23.0, [1], 25.0),  # between two levels: the next one up
-        (23.0, [-1], 20.0),  # or down
+        (24.0, [1], 27.0),
+        (24.0, [-1, -1], 19.0),
+        (23.0, [1], 24.0),  # between two levels: the next one up
+        (23.0, [-1], 21.5),  # or down
         (98.0, [1], 100.0),
-        (3.0, [-1], 2.0),
-        (0.0, [-1, 1], 2.0),
+        (3.0, [-1], 2.5),
+        (0.0, [-1, 1], 0.5),
     ],
 )
 @pytest.mark.parametrize("gearbox", [None, VirtualGearbox(rider_kg=lambda: 75.0)])
@@ -319,14 +341,14 @@ def test_turning_shifting_off_and_on_starts_in_the_real_gear(geared):
 @pytest.mark.parametrize(
     ("mode", "message"),
     [
-        (Mode.RESISTANCE, "shift +1 in resistance: 30 %"),
+        (Mode.RESISTANCE, "shift +1 in resistance: level 26/38 (27 %)"),
         (Mode.SLOPE, f"shift +1 in slope: gear {NEUTRAL_GEAR + 1}"),
         (Mode.ERG, "shift +1 ignored in erg mode"),
     ],
 )
 def test_every_shift_is_logged(caplog, mode, message):
     controller = TrainerController(PowerMatch(), gearbox=VirtualGearbox(rider_kg=lambda: 75.0))
-    controller.set_target(mode, 25.0 if mode == Mode.RESISTANCE else 2.0)
+    controller.set_target(mode, 24.0 if mode == Mode.RESISTANCE else 2.0)
     with caplog.at_level(logging.INFO, logger="smart_trainer.core.control"):
         controller.shift(1)
     assert [r.getMessage() for r in caplog.records] == [message]
