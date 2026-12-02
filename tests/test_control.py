@@ -13,7 +13,9 @@ from smart_trainer.core.control import (
     PowerMatcher,
     SpiralGuard,
     TrainerController,
+    level_resistance,
     next_resistance,
+    resistance_level,
 )
 from smart_trainer.core.shifting import NEUTRAL_GEAR, VirtualGearbox
 from smart_trainer.core.state import Snapshot
@@ -268,6 +270,25 @@ def test_next_resistance_moves_one_level_per_step(level, steps, expected):
     assert next_resistance(level, steps) == expected
 
 
+@pytest.mark.parametrize("index", range(len(RESISTANCE_LEVELS)))
+def test_each_resistance_level_maps_to_its_number_and_back(index):
+    resistance = RESISTANCE_LEVELS[index]
+    assert resistance_level(resistance) == index + 1
+    assert level_resistance(index + 1) == resistance
+
+
+@pytest.mark.parametrize(
+    ("resistance", "level"), [(37.0, 12), (33.0, 11), (1.0, 1), (-5.0, 1), (120.0, 16)]
+)
+def test_a_resistance_between_levels_gets_the_nearest(resistance, level):
+    assert resistance_level(resistance) == level
+
+
+@pytest.mark.parametrize(("level", "resistance"), [(0, 0.0), (-3, 0.0), (17, 100.0)])
+def test_a_level_out_of_range_is_clamped(level, resistance):
+    assert level_resistance(level) == resistance
+
+
 def test_resistance_levels_are_finer_at_low_resistance():
     assert RESISTANCE_LEVELS[0] == 0 and RESISTANCE_LEVELS[-1] == 100
     gaps = [high - low for low, high in itertools.pairwise(RESISTANCE_LEVELS)]
@@ -319,7 +340,7 @@ def test_turning_shifting_off_and_on_starts_in_the_real_gear(geared):
 @pytest.mark.parametrize(
     ("mode", "message"),
     [
-        (Mode.RESISTANCE, "shift +1 in resistance: 30 %"),
+        (Mode.RESISTANCE, "shift +1 in resistance: level 11/16 (30 %)"),
         (Mode.SLOPE, f"shift +1 in slope: gear {NEUTRAL_GEAR + 1}"),
         (Mode.ERG, "shift +1 ignored in erg mode"),
     ],

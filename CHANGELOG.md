@@ -10,6 +10,11 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+### Changed
+- In **Resistance** mode the ride page shows the level between the − and + buttons, e.g.
+  **Level 10/16**, instead of a percentage: level 1 is no resistance, level 16 the most. The
+  manual slider moves through the same 16 levels.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added

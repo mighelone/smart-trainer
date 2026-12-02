@@ -8,7 +8,12 @@ from nicegui import ui
 from nicegui.events import KeyEventArguments
 
 from smart_trainer.config import Settings
-from smart_trainer.core.control import Mode
+from smart_trainer.core.control import (
+    RESISTANCE_LEVEL_COUNT,
+    Mode,
+    level_resistance,
+    resistance_level,
+)
 from smart_trainer.core.ride import RideState
 from smart_trainer.core.shifting import GEAR_COUNT, VirtualGearbox
 from smart_trainer.core.state import Snapshot
@@ -22,18 +27,45 @@ from smart_trainer.ui.widgets.cues import CuePlayer
 from smart_trainer.ui.widgets.text import fmt, fmt_time, next_step_text, step_title
 from smart_trainer.ui.widgets.tiles import Tile
 
-MANUAL_UNIT = {"resistance": "%", "slope": "% grade", "erg": " W"}
-# Slider range per manual mode: resistance in %, slope in % grade, ERG in watts. Numbers, not
+# Unit of the value shown next to the slider; resistance shows its level by the shift buttons.
+MANUAL_UNIT = {"slope": "% grade", "erg": " W"}
+# Slider range per manual mode: resistance in levels, slope in % grade, ERG in watts. Numbers, not
 # a props string: `props("min=50")` sends "50" and Quasar's drag maths (`min + ratio * span`)
 # then concatenates strings and throws, leaving the slider stuck mid-drag.
 MANUAL_SLIDER = {
-    Mode.RESISTANCE: {"min": 0, "max": 100, "step": 1},
+    Mode.RESISTANCE: {"min": 1, "max": RESISTANCE_LEVEL_COUNT, "step": 1},
     Mode.SLOPE: {"min": -10, "max": 20, "step": 0.5},
     Mode.ERG: {"min": 50, "max": 600, "step": 5},
 }
 # Keys that shift (a virtual gear, or the resistance level), by key name. "=" is the unshifted
 # "+" key on most layouts; the arrow keys are left alone because a focused slider uses them.
 SHIFT_KEYS = {"+": 1, "=": 1, "-": -1}
+
+
+def slider_value(mode: Mode, target: float) -> float:
+    """The slider position for a mode's target: the level in resistance, the target otherwise.
+
+    Args:
+        mode (Mode): The control mode.
+        target (float): Its target: watts (ERG), percent (resistance) or grade (slope).
+
+    Returns:
+        float: The slider value.
+    """
+    return resistance_level(target) if mode == Mode.RESISTANCE else target
+
+
+def slider_target(mode: Mode, value: float) -> float:
+    """The target a slider position sets, the inverse of :func:`slider_value`.
+
+    Args:
+        mode (Mode): The control mode.
+        value (float): The slider value.
+
+    Returns:
+        float: Watts (ERG), percent (resistance) or grade (slope).
+    """
+    return level_resistance(round(value)) if mode == Mode.RESISTANCE else value
 
 
 def gear_text(gearbox: VirtualGearbox, grade_pct: float, speed_kmh: float | None) -> str:
@@ -167,7 +199,7 @@ class RidePage:
                 self.slider = (
                     ui.slider(
                         **MANUAL_SLIDER[mode],
-                        value=self.controller.target_for(mode),
+                        value=slider_value(mode, self.controller.target_for(mode)),
                         on_change=lambda ev: self.set_manual_value(ev.value),
                     )
                     .classes("grow min-w-[120px]")
@@ -215,7 +247,7 @@ class RidePage:
         controller, mode = self.controller, Mode(value)
         controller.set_target(mode, controller.target_for(mode))
         self.slider.props.update(MANUAL_SLIDER[mode])
-        self.slider.value = controller.target_for(mode)
+        self.slider.value = slider_value(mode, controller.target_for(mode))
 
     def set_manual_value(self, value: float) -> None:
         """Apply the slider value to the current manual mode.
@@ -224,8 +256,9 @@ class RidePage:
             value (float): Slider value (percent, grade or watts depending on mode).
         """
         controller = self.controller
-        if value != controller.target_for(controller.mode):  # the refresh sync isn't a change
-            controller.set_target(controller.mode, value)
+        target = slider_target(controller.mode, value)
+        if target != controller.target_for(controller.mode):  # the refresh sync isn't a change
+            controller.set_target(controller.mode, target)
 
     async def do_finish(self, dialog: ui.dialog, upload: bool) -> None:
         """Finish the ride and notify the result.
@@ -353,19 +386,21 @@ class RidePage:
             snap (Snapshot): Latest metrics (the speed the virtual gears depend on).
         """
         self.manual_box.set_visibility(manual)
-        controller = self.controller
-        self.slider_label.set_text(
-            f"{controller.target_for(controller.mode):g}{MANUAL_UNIT[controller.mode.value]}"
-        )
-        if manual and self.mode.value != controller.mode.value:
-            self.mode.value = controller.mode.value
-        if manual and self.slider.value != controller.target_for(controller.mode):
-            self.slider.value = controller.target_for(controller.mode)  # moved by a shift
-        gearbox = controller.gearbox
+        controller, mode = self.controller, self.controller.mode
+        target = controller.target_for(mode)
+        self.slider_label.set_visibility(mode != Mode.RESISTANCE)
+        if mode != Mode.RESISTANCE:
+            self.slider_label.set_text(f"{target:g}{MANUAL_UNIT[mode.value]}")
+        if manual and self.mode.value != mode.value:
+            self.mode.value = mode.value
+        if manual and self.slider.value != slider_value(mode, target):
+            self.slider.value = slider_value(mode, target)  # moved by a shift
         self.gear_box.set_visibility(controller.shifting)
-        geared = gearbox is not None and controller.mode == Mode.SLOPE
-        self.gear_label.set_visibility(geared)
-        if gearbox is not None and geared:
+        self.gear_label.set_visibility(controller.shifting)
+        gearbox = controller.gearbox
+        if mode == Mode.RESISTANCE:
+            self.gear_label.set_text(f"Level {resistance_level(target)}/{RESISTANCE_LEVEL_COUNT}")
+        elif gearbox is not None and mode == Mode.SLOPE:
             self.gear_label.set_text(gear_text(gearbox, controller.slope_pct, snap.speed_kmh))
 
     def refresh_chart(self) -> None:

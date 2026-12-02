@@ -103,6 +103,35 @@ SPIRAL_RELEASE_SLOPE = 0.0  # what the trainer gets while released: a flat road
 # around 5-20 %) a fixed 5 % step was too coarse to fine-tune the effort, while near the top
 # small steps would take many presses. The trainer takes 0.5 % units, so all are sent exactly.
 RESISTANCE_LEVELS = (0, 2, 4, 6, 8, 10, 13, 16, 20, 25, 30, 40, 50, 65, 80, 100)
+RESISTANCE_LEVEL_COUNT = len(RESISTANCE_LEVELS)
+
+
+def resistance_level(level_pct: float) -> int:
+    """The level shown to the rider for a resistance: 1 (0 %) to :data:`RESISTANCE_LEVEL_COUNT`.
+
+    A resistance between two levels gets the nearest one.
+
+    Args:
+        level_pct (float): Resistance in %.
+
+    Returns:
+        int: The 1-based level.
+    """
+    index = min(range(RESISTANCE_LEVEL_COUNT), key=lambda i: abs(RESISTANCE_LEVELS[i] - level_pct))
+    return index + 1
+
+
+def level_resistance(level: int) -> float:
+    """The resistance of a level, the inverse of :func:`resistance_level`.
+
+    Args:
+        level (int): The 1-based level; out of range values are clamped to the ends.
+
+    Returns:
+        float: Resistance in %.
+    """
+    index = max(1, min(level, RESISTANCE_LEVEL_COUNT)) - 1
+    return float(RESISTANCE_LEVELS[index])
 
 
 def next_resistance(level_pct: float, steps: int) -> float:
@@ -300,7 +329,13 @@ class TrainerController:
         """
         if self.mode == Mode.RESISTANCE:
             self.resistance_pct = next_resistance(self.resistance_pct, steps)
-            log.info("shift %+d in resistance: %g %%", steps, self.resistance_pct)
+            log.info(
+                "shift %+d in resistance: level %d/%d (%g %%)",
+                steps,
+                resistance_level(self.resistance_pct),
+                RESISTANCE_LEVEL_COUNT,
+                self.resistance_pct,
+            )
         elif self.gearbox is not None and self.shifting:
             self.gearbox.shift(steps)
             log.info("shift %+d in slope: gear %d", steps, self.gearbox.gear)
