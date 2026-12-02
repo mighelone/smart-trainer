@@ -11,6 +11,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 ## [Unreleased]
 
 ### Added
+- `--debug` logs details such as each command sent to the trainer and how fast it answered, to
+  investigate problems like a trainer that keeps disconnecting.
 - **Settings → Rider profile → CdA** sets your air resistance, for the speed below (0.32 m² to
   start with: a rider on the hoods).
 

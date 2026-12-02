@@ -124,6 +124,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--port", type=int, default=None, help="default 8080; a free port if native"
     )
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="log details too, such as each trainer command and its answer",
+    )
     frozen = getattr(sys, "frozen", False)  # running from the packaged macOS .app
     parser.add_argument(
         "--native",
@@ -163,7 +168,7 @@ def run() -> None:
     args = _parse_args()
     if args.mini:
         app.native.window_args["on_top"] = True
-    if log_file := setup_logging(to_file=args.native):
+    if log_file := setup_logging(to_file=args.native, debug=args.debug):
         log.info("logging to %s", log_file)
     port = _server_port(args)
     # The native window runs in a child process that re-runs this function (ui.run returns

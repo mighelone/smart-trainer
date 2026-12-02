@@ -25,6 +25,11 @@ def test_a_native_window_gets_a_free_port(monkeypatch):
     assert main._server_port(main._parse_args(["--native"])) == 54321
 
 
+@pytest.mark.parametrize(("argv", "debug"), [([], False), (["--debug"], True)])
+def test_debug_is_off_by_default(argv, debug):
+    assert main._parse_args(argv).debug is debug
+
+
 def test_mini_implies_native():
     args = main._parse_args(["--mini"])
     assert args.mini and args.native
