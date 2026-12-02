@@ -126,19 +126,6 @@ def resistance_level(level_pct: float) -> int:
     return index + 1
 
 
-def level_resistance(level: int) -> float:
-    """The resistance of a level, the inverse of :func:`resistance_level`.
-
-    Args:
-        level (int): The 1-based level; out of range values are clamped to the ends.
-
-    Returns:
-        float: Resistance in %.
-    """
-    index = max(1, min(level, RESISTANCE_LEVEL_COUNT)) - 1
-    return float(RESISTANCE_LEVELS[index])
-
-
 def next_resistance(level_pct: float, steps: int) -> float:
     """The resistance level ``steps`` levels away, moving along :data:`RESISTANCE_LEVELS`.
 

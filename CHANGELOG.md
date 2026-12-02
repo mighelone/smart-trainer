@@ -11,9 +11,9 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 ## [Unreleased]
 
 ### Changed
-- In **Resistance** mode the ride page shows the level between the − and + buttons, e.g.
-  **Level 25/38**, instead of a percentage: level 1 is no resistance, level 38 the most. The
-  manual slider moves through the same levels.
+- In **Resistance** mode the ride page shows the level in large type between the − and + buttons,
+  e.g. **25/38**, instead of a slider and a percentage: level 1 is no resistance, level 38 the
+  most. Change it with the buttons, the - and + keys or the shifter.
 - **Resistance** mode has 38 levels instead of 16, spaced like a 12-speed road cassette: each
   shift is about 12 % harder than the last, so it feels alike at any effort. At the bottom the
   levels go up in 0.5 % steps (0 to 6.5 %), the finest the trainer takes, for fine-tuning an

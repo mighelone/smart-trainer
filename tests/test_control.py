@@ -13,7 +13,6 @@ from smart_trainer.core.control import (
     PowerMatcher,
     SpiralGuard,
     TrainerController,
-    level_resistance,
     next_resistance,
     resistance_level,
 )
@@ -271,10 +270,9 @@ def test_next_resistance_moves_one_level_per_step(level, steps, expected):
 
 
 @pytest.mark.parametrize("index", range(len(RESISTANCE_LEVELS)))
-def test_each_resistance_level_maps_to_its_number_and_back(index):
+def test_each_resistance_level_has_its_number(index):
     resistance = RESISTANCE_LEVELS[index]
     assert resistance_level(resistance) == index + 1
-    assert level_resistance(index + 1) == resistance
 
 
 @pytest.mark.parametrize(
@@ -282,11 +280,6 @@ def test_each_resistance_level_maps_to_its_number_and_back(index):
 )
 def test_a_resistance_between_levels_gets_the_nearest(resistance, level):
     assert resistance_level(resistance) == level
-
-
-@pytest.mark.parametrize(("level", "resistance"), [(0, 0.0), (-3, 0.0), (39, 100.0)])
-def test_a_level_out_of_range_is_clamped(level, resistance):
-    assert level_resistance(level) == resistance
 
 
 def test_resistance_levels_step_like_a_cassette():

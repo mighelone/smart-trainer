@@ -136,6 +136,10 @@ body, .q-page, .nicegui-content {
 .step-title { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; }
 .step-next { color: var(--muted); font-size: 0.9rem; }
 .step-progress .q-linear-progress__track { opacity: 0.12; }
+.level-value {
+  font-size: clamp(2.4rem, 4vw, 3.4rem); font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums; min-width: 6ch; text-align: center;
+}
 .control-value {
   min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums;
   font-weight: 600; font-size: 1.05rem;
