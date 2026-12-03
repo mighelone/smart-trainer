@@ -11,7 +11,13 @@ from smart_trainer.core.ride import Ride, RideState
 from smart_trainer.core.state import Role, Snapshot
 from smart_trainer.ui.context import LiveRide
 from smart_trainer.ui.widgets.text import fmt
-from smart_trainer.ui.widgets.tiles import Tile, cadence_display, hr_zone, power_zone
+from smart_trainer.ui.widgets.tiles import (
+    Tile,
+    cadence_display,
+    hr_zone,
+    interval_display,
+    power_zone,
+)
 
 
 def start_ride(ride: Ride) -> None:
@@ -71,6 +77,7 @@ class MainTiles:
         """
         self.live = live
         self.settings = settings
+        self.compact = compact
         size = "sm" if compact else "lg"
         power, hr = ("Power", "HR") if compact else ("Power · 3s", "Heart rate")
         self.power = Tile(power, "W", icon="bolt", size=size, accent="#facc15")
@@ -103,16 +110,23 @@ class MainTiles:
         )
 
     def _show_target(self) -> None:
-        """Show the target power and what the trainer was last told."""
+        """Show the target power, the interval's average and what the trainer was last told.
+
+        The compact tile has room for one line: the average, or the command without one.
+        """
         target = self.live.ride.current_target()
         controller = self.live.controller
         cmd = controller.last_command
-        self.target.set(
-            fmt(target) if target is not None else "--",
+        command = (
             f"trainer command {cmd[1]:.0f} W"
             if cmd and cmd[0] == Mode.ERG
-            else f"{controller.mode.value} mode",
+            else f"{controller.mode.value} mode"
         )
+        interval = self.live.ride.interval
+        note, color = interval_display(interval.power, interval.deviation)
+        self.target.set(fmt(target) if target is not None else "--", command)
+        self.target.set_note(note, color)
+        self.target.sub.set_visibility(not (self.compact and note))
         self.target.set_zone(*power_zone(target, self.settings.ftp, self.settings.power_zones))
 
     def _show_hr(self, snap: Snapshot) -> None:

@@ -10,6 +10,11 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+### Added
+- During a workout, the **Target** tile shows the average power of the current interval and how
+  far it is from the target, e.g. "avg 194 W · −3 %": green up to 5 %, amber up to 10 %, red
+  beyond. The mini overlay shows it too.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

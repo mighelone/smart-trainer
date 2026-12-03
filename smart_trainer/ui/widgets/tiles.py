@@ -19,6 +19,7 @@ class Tile:
         value (ui.label): Label showing the main value.
         sub (ui.label): Label showing the secondary line.
         badge (ui.label): Zone badge, hidden when no zone is known.
+        note (ui.label): Emphasised line above the sub-line, hidden when empty.
     """
 
     def __init__(
@@ -41,6 +42,7 @@ class Tile:
         self._default = accent
         self._accent: str | None = None
         self._badge: str | None = None
+        self._note_color: str | None = None
         with ui.element("div").classes(f"metric metric-{size}") as self.card:
             with ui.element("div").classes("metric-head"):
                 with ui.element("div").classes("metric-label"):
@@ -53,6 +55,8 @@ class Tile:
                 self.value = ui.label("--").classes("metric-value")
                 if unit:
                     ui.label(unit).classes("metric-unit")
+            self.note = ui.label("").classes("metric-note")
+            self.note.set_visibility(False)
             self.sub = ui.label("").classes("metric-sub")
         self.set_zone(None)
 
@@ -65,6 +69,19 @@ class Tile:
         """
         self.value.set_text(value)
         self.sub.set_text(sub)
+
+    def set_note(self, text: str, color: str | None = None) -> None:
+        """Show an emphasised line above the sub-line.
+
+        Args:
+            text (str): The line; empty hides it.
+            color (str | None): CSS color of the text; ``None`` uses the default.
+        """
+        self.note.set_text(text)
+        self.note.set_visibility(bool(text))
+        if color != self._note_color:
+            self._note_color = color
+            self.note.style(f"color: {color or 'inherit'}")
 
     def set_zone(self, color: str | None, badge: str | None = None) -> None:
         """Show a zone: accent color and badge text (``None`` restores the default).
@@ -196,3 +213,34 @@ def cadence_display(target: int | None, alert: str | None) -> tuple[str, str | N
         return sub, None, None
     badge, hint = CADENCE_ALERT[alert]
     return f"{sub} · {hint}", CADENCE_ALERT_COLOR, badge
+
+
+# Largest difference from the target, in % of it, for each color; beyond them it's red
+DEVIATION_COLORS = ((5, "#22c55e"), (10, "#f59e0b"))
+DEVIATION_OFF_COLOR = "#ef4444"
+
+
+def interval_display(power: float | None, deviation: float | None) -> tuple[str, str | None]:
+    """What the target tile shows about the interval's average power.
+
+    Args:
+        power (float | None): Average power in watts, ``None`` outside an interval.
+        deviation (float | None): Difference from the target as a fraction of it, if known.
+
+    Returns:
+        tuple[str, str | None]: The text (e.g. ``"avg 194 W · −3 %"``, empty without an
+        average) and its color (``None``: the default).
+    """
+    if power is None:
+        return "", None
+    text = f"avg {power:.0f} W"
+    if deviation is None:
+        return text, None
+    percent = round(deviation * 100)
+    sign = "+" if percent > 0 else "−" if percent < 0 else ""
+    color = next(
+        # judged as shown, so "5 %" always has one color
+        (color for limit, color in DEVIATION_COLORS if abs(percent) <= limit),
+        DEVIATION_OFF_COLOR,
+    )
+    return f"{text} · {sign}{abs(percent)} %", color

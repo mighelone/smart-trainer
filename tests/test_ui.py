@@ -653,3 +653,17 @@ async def test_scan_lists_bikecontrol_on_the_network_next_to_bluetooth(
     await user.should_see("shifter · network", retries=20)
     user.find("Use as shifter").click()
     assert engine.devices.assignment.get(Role.SHIFTER) == "bc._openbikecontrol._tcp.local."
+
+
+async def test_target_tile_shows_the_interval_average(user: User, engine):
+    from smart_trainer.core.workout import Step, Workout
+
+    engine.ride.select(Workout("Average", [Step(600, 1.0)]))
+    await user.open("/")
+    await user.should_not_see("avg ")
+    user.find("Start").click()
+    await user.should_see("avg ", retries=30)
+    await user.should_see("trainer command", retries=30)
+    await user.open("/mini")
+    await user.should_see("avg ", retries=30)
+    await user.should_not_see("trainer command")  # the average takes its line
