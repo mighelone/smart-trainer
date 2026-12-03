@@ -108,7 +108,7 @@ class Ride:
     history: History = field(default_factory=History, init=False, repr=False)
     cue: StepCue | None = field(default=None, init=False)
     cadence_check: CadenceCheck = field(default_factory=CadenceCheck, init=False, repr=False)
-    interval: IntervalAverage = field(default_factory=IntervalAverage, init=False, repr=False)
+    interval: IntervalAverage = field(default=IntervalAverage(), init=False, repr=False)
     _cued_step: int | None = field(default=None, init=False, repr=False)
     _last_step: int | None = field(default=None, init=False, repr=False)
     _completed_announced: bool = field(default=False, init=False, repr=False)
@@ -147,7 +147,7 @@ class Ride:
         self.runner = WorkoutRunner(workout, ftp) if workout and workout.steps else None
         self.seconds = 0.0
         self.history.restart()
-        self.interval.reset()
+        self.interval = IntervalAverage()
         self._begin("Ride started")
 
     def resume(self, info: SessionInfo) -> None:
@@ -176,7 +176,7 @@ class Ride:
             recorder (Recorder): The recording of the resumed session.
         """
         self.history.restart()
-        self.interval.reset()
+        self.interval = IntervalAverage()
         active, prev_t = 0.0, None
         for row in recorder.samples():
             gap = self.tick_s if prev_t is None else row["t"] - prev_t
@@ -185,7 +185,9 @@ class Ride:
                 active += dt
             prev_t = row["t"]
             step = self.runner.interval_at(row["elapsed"] or 0.0) if self.runner else None
-            self.interval.update(step, row["power"], row["target"], bool(row["paused"]), dt)
+            self.interval = self.interval.update(
+                step, row["power"], row["target"], bool(row["paused"]), dt
+            )
             self.history.add(
                 HistoryPoint(
                     row["elapsed"] or 0.0, row["power"], row["hr"], row["cadence"], row["target"]
@@ -238,7 +240,7 @@ class Ride:
         finally:  # even if finalizing fails, don't leave the ride stuck in FINISHING
             rec.close()
             self.recorder, self.runner = None, None
-            self.interval.reset()
+            self.interval = IntervalAverage()
             self.state = RideState.IDLE
             self.controller.set_mode(Mode.RESISTANCE)
 
@@ -278,7 +280,7 @@ class Ride:
         step = self.runner.step_index() if self.runner else None
         self.cadence_check.update(self.cadence_target, snap.cadence, step, paused, dt)
         interval = self.runner.interval_at(self.runner.elapsed) if self.runner else None
-        self.interval.update(interval, snap.power_mean, target, paused, dt)
+        self.interval = self.interval.update(interval, snap.power_mean, target, paused, dt)
         self._update_control_mode(target)
         if not paused:
             self.seconds += dt

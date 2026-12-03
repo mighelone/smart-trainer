@@ -31,17 +31,24 @@ def _ride(ride, seconds: int, power: float, start: int = 0) -> None:
 def test_average_is_time_weighted_and_skips_unknown_power():
     avg = IntervalAverage()
     assert avg.power is None
-    avg.update(0, 100, 100, False, 1.0)
-    avg.update(0, None, 100, False, 5.0)
-    avg.update(0, 200, 100, False, 3.0)
+    avg = avg.update(0, 100, 100, False, 1.0)
+    avg = avg.update(0, None, 100, False, 5.0)
+    avg = avg.update(0, 200, 100, False, 3.0)
     assert avg.power == 175
+
+
+def test_update_leaves_the_original_unchanged():
+    before = IntervalAverage()
+    after = before.update(0, 100, 100, False, 1.0)
+    assert (before.power, after.power) == (None, 100)
+    assert before == IntervalAverage()
 
 
 def test_deviation_waits_for_power_to_settle():
     avg = IntervalAverage()
-    avg.update(0, 90, 100, False, 9.0)
+    avg = avg.update(0, 90, 100, False, 9.0)
     assert avg.deviation is None
-    avg.update(0, 90, 100, False, 1.0)
+    avg = avg.update(0, 90, 100, False, 1.0)
     assert avg.deviation == pytest.approx(-0.1)
 
 
