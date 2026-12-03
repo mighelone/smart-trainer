@@ -107,7 +107,13 @@ body, .q-page, .nicegui-content {
   font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis;
 }
-.metric-lg { min-height: 148px; }
+.metric-note {
+  margin-top: 6px; font-size: 1.15rem; font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis;
+}
+/* values line up in a row even when one tile has a note: the spare room goes below them */
+.metric-lg { min-height: 148px; justify-content: flex-start; }
+.metric-lg .metric-sub { margin-top: auto; padding-top: 6px; }
 .metric-lg .metric-value { font-size: clamp(3rem, 5.2vw, 4.6rem); }
 .metric-md { min-height: 112px; }
 .metric-md .metric-value { font-size: clamp(2rem, 3.2vw, 2.6rem); }
@@ -117,6 +123,7 @@ body, .q-page, .nicegui-content {
 .metric-sm .metric-body { margin-top: 2px; }
 .metric-sm .metric-value { font-size: 2.1rem; }
 .metric-sm .metric-sub { min-height: 1rem; margin-top: 2px; font-size: 0.7rem; }
+.metric-sm .metric-note { min-height: 1rem; margin-top: 2px; font-size: 0.75rem; }
 
 /* ------------------------------------------------------------ mini overlay */
 .mini-page { width: 100%; padding: 8px 10px; gap: 6px; }

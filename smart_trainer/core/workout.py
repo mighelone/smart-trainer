@@ -347,10 +347,32 @@ class WorkoutRunner:
         Returns:
             int: Index of the current step (0 if the workout has no steps).
         """
+        return self._step_index_at(self.elapsed)
+
+    def _step_index_at(self, elapsed: float) -> int:
+        """Find the index of the step at a given elapsed time.
+
+        Args:
+            elapsed (float): Active seconds since workout start.
+
+        Returns:
+            int: Index of the step (0 if the workout has no steps).
+        """
         for index in range(len(self._starts) - 1, -1, -1):
-            if self.elapsed >= self._starts[index]:
+            if elapsed >= self._starts[index]:
                 return index
         return 0
+
+    def interval_at(self, elapsed: float) -> int | None:
+        """Find the interval ridden at a given elapsed time.
+
+        Args:
+            elapsed (float): Active seconds since workout start.
+
+        Returns:
+            int | None: Index of the step, or ``None`` once the workout is over.
+        """
+        return self._step_index_at(elapsed) if elapsed < self.workout.duration_s else None
 
     def current(self) -> tuple[int, Step, float, float]:
         """Describe the current step and the position within it.

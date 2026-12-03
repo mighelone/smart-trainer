@@ -14,6 +14,7 @@ from smart_trainer.config import Settings
 from smart_trainer.core.cadence import CadenceCheck
 from smart_trainer.core.control import Mode, TrainerController
 from smart_trainer.core.history import History, HistoryPoint
+from smart_trainer.core.interval import IntervalAverage
 from smart_trainer.core.recorder import Recorder, SessionInfo
 from smart_trainer.core.sessions import SessionStore
 from smart_trainer.core.state import Snapshot
@@ -87,6 +88,7 @@ class Ride:
         history (History): Points for the live chart.
         cue (StepCue | None): The latest step change announcement, if any.
         cadence_check (CadenceCheck): Alert when the rider is off the step's cadence target.
+        interval (IntervalAverage): Average power of the current workout interval.
     """
 
     settings: Settings = field(repr=False)
@@ -106,6 +108,7 @@ class Ride:
     history: History = field(default_factory=History, init=False, repr=False)
     cue: StepCue | None = field(default=None, init=False)
     cadence_check: CadenceCheck = field(default_factory=CadenceCheck, init=False, repr=False)
+    interval: IntervalAverage = field(default_factory=IntervalAverage, init=False, repr=False)
     _cued_step: int | None = field(default=None, init=False, repr=False)
     _last_step: int | None = field(default=None, init=False, repr=False)
     _completed_announced: bool = field(default=False, init=False, repr=False)
@@ -144,6 +147,7 @@ class Ride:
         self.runner = WorkoutRunner(workout, ftp) if workout and workout.steps else None
         self.seconds = 0.0
         self.history.restart()
+        self.interval.reset()
         self._begin("Ride started")
 
     def resume(self, info: SessionInfo) -> None:
@@ -162,20 +166,32 @@ class Ride:
             if info.workout and info.workout.steps
             else None
         )
+        self._restore(self.recorder)
+        self._begin("Session resumed")
+
+    def _restore(self, recorder: Recorder) -> None:
+        """Rebuild the active time, the chart and the interval average from a recording.
+
+        Args:
+            recorder (Recorder): The recording of the resumed session.
+        """
         self.history.restart()
+        self.interval.reset()
         active, prev_t = 0.0, None
-        for row in self.recorder.samples():  # restore the chart from what was recorded
-            if not row["paused"]:  # same clamp as the live ticks; crash gaps don't count
-                gap = self.tick_s if prev_t is None else row["t"] - prev_t
-                active += min(max(gap, 0.0), MAX_TICK_DT_S)
+        for row in recorder.samples():
+            gap = self.tick_s if prev_t is None else row["t"] - prev_t
+            dt = min(max(gap, 0.0), MAX_TICK_DT_S)  # as the live ticks; crash gaps don't count
+            if not row["paused"]:
+                active += dt
             prev_t = row["t"]
+            step = self.runner.interval_at(row["elapsed"] or 0.0) if self.runner else None
+            self.interval.update(step, row["power"], row["target"], bool(row["paused"]), dt)
             self.history.add(
                 HistoryPoint(
                     row["elapsed"] or 0.0, row["power"], row["hr"], row["cadence"], row["target"]
                 )
             )
         self.seconds = active
-        self._begin("Session resumed")
 
     def _check_can_start(self) -> None:
         """Refuse to start when the blocker gives a reason.
@@ -222,6 +238,7 @@ class Ride:
         finally:  # even if finalizing fails, don't leave the ride stuck in FINISHING
             rec.close()
             self.recorder, self.runner = None, None
+            self.interval.reset()
             self.state = RideState.IDLE
             self.controller.set_mode(Mode.RESISTANCE)
 
@@ -260,6 +277,8 @@ class Ride:
         target = self._advance_workout(paused, dt)
         step = self.runner.step_index() if self.runner else None
         self.cadence_check.update(self.cadence_target, snap.cadence, step, paused, dt)
+        interval = self.runner.interval_at(self.runner.elapsed) if self.runner else None
+        self.interval.update(interval, snap.power_mean, target, paused, dt)
         self._update_control_mode(target)
         if not paused:
             self.seconds += dt
