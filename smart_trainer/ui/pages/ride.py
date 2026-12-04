@@ -84,7 +84,7 @@ class RidePage:
         self.live: LiveChart | None = None
         self.chart_workout: object = object()
         self.ticks = 0
-        with ui.column().classes("page"):
+        with ui.column().classes("page ride-page"):
             self.warn = ui.label("").classes("status-bar")
             self._build_tiles()
             self._build_step_card()
@@ -93,7 +93,7 @@ class RidePage:
             with ui.card().classes("w-full panel gap-3"):
                 self._build_controls()
                 self._build_manual()
-            self.holder = ui.card().classes("w-full p-2").mark("ride-chart")
+            self.holder = ui.card().classes("w-full p-2 ride-chart").mark("ride-chart")
         self.cues = CuePlayer(self.ride, lambda: settings.interval_cues)
 
     # ------------------------------------------------------------- build

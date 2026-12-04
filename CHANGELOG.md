@@ -34,6 +34,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 - Zone colours on the tiles and badges are the same as the chart's. The live power line is dark
   on light pages and light on dark ones, so it shows over every zone. **Start** is orange.
 
+### Fixed
+- The ride page fits the Mac app's window without scrolling: the chart takes the space left
+  under the controls and grows when you make the window bigger.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

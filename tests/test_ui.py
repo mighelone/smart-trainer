@@ -16,6 +16,7 @@ from smart_trainer.ui.context import AppContext, LiveRide
 from smart_trainer.ui.pages.history import HistoryPage
 from smart_trainer.ui.pages.live import ride_status
 from smart_trainer.ui.strava_auth import StravaAuthorization
+from smart_trainer.ui.theme import CSS as THEME_CSS
 from smart_trainer.ui.window import MINI_SIZE
 
 pytestmark = pytest.mark.nicegui_main_file("tests/ui_main.py")
@@ -357,6 +358,17 @@ async def test_ride_controls_come_before_the_chart(user: User, engine):
     slider = user.find(marker="manual-slider").elements.pop()
     chart = user.find(marker="ride-chart").elements.pop()
     assert start.id < slider.id < chart.id
+
+
+async def test_the_ride_chart_takes_the_height_left(user: User, engine):
+    # The theme's .ride-page / .ride-chart rules size the chart to the window, so the ride page
+    # fits a short window (e.g. the Mac app) without scrolling
+    await user.open("/")
+    chart = user.find(marker="ride-chart").elements.pop()
+    assert "ride-chart" in chart.classes
+    page = chart.parent_slot.parent if chart.parent_slot else None
+    assert page is not None and "ride-page" in page.classes
+    assert ".ride-chart .nicegui-echart" in THEME_CSS
 
 
 async def test_manual_control_sets_the_trainer_target(user: User, engine):

@@ -105,6 +105,15 @@ body, .q-page, .nicegui-content {
 /* ---------------------------------------------------------------- layout */
 .page { width: 100%; max-width: 1400px; margin: 0 auto; padding: 24px 28px 36px; gap: 18px; }
 .page-narrow { max-width: 760px; }
+/* The ride page fills the window and its chart takes the height left, so the page fits a
+   short window without scrolling. Quasar gives .q-page the window height minus the header. */
+.q-page:has(.ride-page) { display: flex; flex-direction: column; }
+.q-page:has(.ride-page) > .nicegui-content { flex: 1 1 auto; }
+.ride-page { flex: 1 1 auto; }
+.ride-chart { flex: 1 1 0; min-height: 160px; }  /* px: below this the chart is unreadable */
+.ride-chart .nicegui-echart { flex: 1 1 0; min-height: 0; height: auto; }
+/* A short window (e.g. a laptop with the Dock shown) gets tighter spacing instead of a scroll */
+@media (max-height: 900px) { .ride-page { padding-top: 16px; padding-bottom: 16px; gap: 12px; } }
 .section-title {
   font-family: var(--font-display); font-size: 1.45rem; font-weight: 600;
   letter-spacing: 0; color: var(--text);
