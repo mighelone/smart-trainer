@@ -240,6 +240,43 @@ body, .q-page, .nicegui-content {
   text-overflow: ellipsis;
 }
 .section-count { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+/* ---------------------------------------------------------- narrow header */
+/* Below 900 px the menu shows its icons alone (the name is in the tooltip), so the header
+   keeps to one line on an iPad in portrait or a small window. */
+.nav-link .q-icon { font-size: 1.15rem; }
+@media (min-width: 901px) { .nav-link .q-icon { display: none; } }
+@media (max-width: 900px) {
+  /* Quasar's `.block` is display:block !important, so the label is squeezed to nothing */
+  .nav-link .q-btn__content > .block { max-width: 0; overflow: hidden; }
+  .nav-link .q-btn__content { flex-wrap: nowrap; }
+  .nav-link .q-icon.on-left { margin-right: 0; }
+  .brand-name { display: none; }
+  .app-header { padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* ------------------------------------------------------- pills and titles */
+.pill {
+  display: inline-block; padding: 1px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted);
+  font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+}
+.pill-warn {
+  background: color-mix(in srgb, var(--q-warning) 18%, transparent); color: var(--q-warning);
+}
+.month-title {
+  font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; color: var(--muted);
+  margin-top: 10px;
+}
+.dialog-title { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; }
+.q-dialog .q-card { padding: 20px 22px; gap: 10px; }
+
+/* ----------------------------------------------------------------- fields */
+/* Filled fields with rounded corners, without the line under them until focused */
+.q-field--filled .q-field__control {
+  border-radius: 12px; background: var(--surface-2);
+}
+.q-field--filled .q-field__control:before { border: none; }
+.q-field--filled .q-field__control:hover:before { background: transparent; }
 .list-title { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; }
 .list-sub { color: var(--muted); font-size: 0.85rem; }
 """
@@ -266,6 +303,8 @@ def apply_theme(appearance: Appearance) -> ui.dark_mode:
     return ui.dark_mode(DARK_MODE[appearance])
 
 
-# Component defaults: flat, modern buttons without all-caps labels.
+# Component defaults: flat, modern buttons without all-caps labels; filled fields.
 ui.button.default_props("unelevated no-caps")
+ui.number.default_props("filled")
+ui.input.default_props("filled")
 ui.toggle.default_props("unelevated no-caps toggle-color=primary")

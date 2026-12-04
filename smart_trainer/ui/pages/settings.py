@@ -96,19 +96,16 @@ class SettingsPage:
         self.forms = forms
         self.dark = dark
         self.st = settings
-        with (
-            ui.column().classes("page page-narrow [&_.q-field]:w-full"),
-            ui.card().classes("w-full panel gap-3"),
-        ):
-            self._build_profile()
-            ui.separator()
-            self._build_power_match()
-            ui.separator()
-            self._build_ride()
-            ui.separator()
-            self._build_appearance()
-            ui.separator()
-            self._build_connections()
+        with ui.column().classes("page page-narrow [&_.q-field]:w-full"):
+            for build in (
+                self._build_profile,
+                self._build_power_match,
+                self._build_ride,
+                self._build_appearance,
+                self._build_connections,
+            ):
+                with ui.card().classes("w-full panel gap-3"):
+                    build()
 
     # ------------------------------------------------------------- build
     def _build_profile(self) -> None:
@@ -138,20 +135,20 @@ class SettingsPage:
     def _build_power_match(self) -> None:
         """Build the power matching section and the Save button."""
         pm = self.st.power_match
-        ui.label("Power matching (pedals as power source)").classes("section-title mt-2")
+        ui.label("Power matching (pedals as power source)").classes("section-title")
         self.max_off = ui.number("Max correction (W)", value=pm.max_offset_w, min=0, max=150).mark(
             "max-offset"
         )
         self.settle = ui.number(
             "Settle time after target change (s)", value=pm.settle_s, min=0, max=30
         )
-        ui.button("Save", icon="save", on_click=self.save).props("color=positive").classes(
+        ui.button("Save", icon="save", on_click=self.save).props("color=primary").classes(
             "mt-2"
         ).mark("save-settings")
 
     def _build_ride(self) -> None:
         """Build the ride section: interval cues, the ERG spiral guard, virtual shifting."""
-        ui.label("Ride").classes("section-title mt-2")
+        ui.label("Ride").classes("section-title")
         with ui.row().classes("items-center gap-2"):
             self.cues = ui.switch(
                 "Beep and show the next interval 5 s before it starts",
@@ -181,7 +178,7 @@ class SettingsPage:
 
     def _build_appearance(self) -> None:
         """Build the appearance section: light, dark, or following the device."""
-        ui.label("Appearance").classes("section-title mt-2")
+        ui.label("Appearance").classes("section-title")
         # Follows the setting, which the header's light/dark button changes too
         ui.toggle(
             {"system": "System", "light": "Light", "dark": "Dark"},
@@ -205,7 +202,7 @@ class SettingsPage:
 
     def _build_connections(self) -> None:
         """Build the connections section: automatic upload and one card per connection."""
-        ui.label("Connections").classes("section-title mt-2")
+        ui.label("Connections").classes("section-title")
         self.auto = ui.switch(
             "Upload rides automatically when finished",
             value=self.st.auto_upload,

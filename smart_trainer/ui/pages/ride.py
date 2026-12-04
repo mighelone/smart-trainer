@@ -249,14 +249,16 @@ class RidePage:
     def confirm_finish(self) -> None:
         """Ask the rider how to finish the session."""
         with ui.dialog() as dialog, ui.card():
-            ui.label("Finish this session?").classes("text-lg")
+            ui.label("Finish this session?").classes("dialog-title")
             with ui.row():
                 ui.button(
                     "Save & upload",
                     icon="cloud_upload",
                     on_click=lambda: self.do_finish(dialog, True),
-                ).props("color=positive")
-                ui.button("Save only", icon="save", on_click=lambda: self.do_finish(dialog, False))
+                ).props("color=primary")
+                ui.button(
+                    "Save only", icon="save", on_click=lambda: self.do_finish(dialog, False)
+                ).props("color=secondary")
                 ui.button("Keep riding", on_click=dialog.close).props("flat")
         dialog.open()
 

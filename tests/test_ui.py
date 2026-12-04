@@ -669,7 +669,8 @@ async def test_scan_lists_bikecontrol_on_the_network_next_to_bluetooth(
     monkeypatch.setattr(discovery, "browse", browse)
     await user.open("/devices")
     user.find("Scan").click()
-    await user.should_see("shifter · network", retries=20)
+    await user.should_see("network", retries=20)  # found over the network, not Bluetooth
+    await user.should_see("Shifter")  # its role, as a label
     user.find("Use as shifter").click()
     assert engine.devices.assignment.get(Role.SHIFTER) == "bc._openbikecontrol._tcp.local."
 
@@ -829,3 +830,41 @@ async def test_a_built_in_selection_isnt_shown_twice(user: User, engine):
     cards = user.find(marker="workout-vo2max-5x3").elements
     assert all("selected" in card.classes for card in cards)
     await user.should_not_see("Selected")
+
+
+async def test_history_groups_rides_by_month(user: User, engine):
+    from datetime import datetime
+
+    from smart_trainer.core.recorder import Recorder
+    from smart_trainer.core.state import Snapshot
+
+    rides = [
+        ("Old", datetime(2026, 11, 20, 18), "finished"),
+        ("Crashed", datetime(2026, 12, 1, 18), "active"),
+        ("New", datetime(2026, 12, 3, 18), "finished"),
+    ]
+    for name, when, status in rides:
+        now = when.timestamp()
+        rec = Recorder.create(engine.store.directory, name, 200, None, now=now)
+        rec.record(Snapshot(power=200, cadence=90), 0, None, False, "erg", now=now)
+        rec.set_status(status)
+        rec.close()
+    await user.open("/history")
+    await user.should_see("Old", retries=20)
+    months = sorted(user.find(kind=ui.label, marker="history-month").elements, key=lambda el: el.id)
+    assert [label.text for label in months] == ["December 2026", "November 2026"]  # newest first
+    assert len(user.find(marker="unfinished").elements) == 1  # the crashed ride only
+
+
+async def test_device_cards_show_their_roles(user: User, engine):
+    await user.open("/devices")
+    await user.should_see("Fake Trainer", retries=20)
+    roles = sorted(label.text for label in user.find(kind=ui.label, marker="role").elements)
+    assert roles == ["Cadence", "Heart rate", "Power", "Speed", "Trainer"]
+
+
+async def test_menu_links_have_icons_for_narrow_windows(user: User, engine):
+    await user.open("/")
+    for name in ("ride", "workouts", "devices", "history", "settings"):
+        [link] = user.find(marker=f"nav-{name}").elements
+        assert link.props["icon"]

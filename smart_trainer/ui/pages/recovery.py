@@ -27,14 +27,14 @@ class RecoveryDialog:
         self.store = store
         self.info = info
         with ui.dialog().props("persistent") as self.dialog, ui.card():
-            ui.label("Unfinished session found").classes("text-xl font-bold")
+            ui.label("Unfinished session found").classes("dialog-title")
             ui.label(
                 f"{info.name}, started {info.started:%a %d %b %H:%M}, "
                 f"{fmt_time(info.elapsed_s)} recorded ({info.n_samples} samples)"
             )
-            ui.label("The app was closed or crashed during this ride.").classes("opacity-70")
+            ui.label("The app was closed or crashed during this ride.").classes("hint")
             with ui.row():
-                ui.button("Resume", icon="play_arrow", on_click=self.resume).props("color=positive")
+                ui.button("Resume", icon="play_arrow", on_click=self.resume).props("color=primary")
                 ui.button("Finish & save", icon="save", on_click=self.finish)
                 ui.button("Discard", icon="delete", on_click=self.discard).props(
                     "flat color=negative"
