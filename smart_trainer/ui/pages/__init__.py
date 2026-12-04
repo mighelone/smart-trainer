@@ -13,6 +13,7 @@ from smart_trainer.ui.pages.mini import MiniPage
 from smart_trainer.ui.pages.ride import build_ride_page
 from smart_trainer.ui.pages.settings import SettingsPage
 from smart_trainer.ui.pages.workouts import WorkoutsPage
+from smart_trainer.ui.theme import serve_fonts
 
 
 def register_pages(ctx: AppContext) -> None:
@@ -22,6 +23,7 @@ def register_pages(ctx: AppContext) -> None:
         ctx (AppContext): The app's objects.
     """
     ctx.strava.register_route()
+    serve_fonts()
     _register_live_pages(ctx)
     _register_setup_pages(ctx)
 
@@ -76,7 +78,7 @@ def _register_setup_pages(ctx: AppContext) -> None:
     @ui.page("/settings")
     def settings_page() -> None:
         """Settings page: rider profile, connections and power matching."""
-        frame(ctx, "Settings")
+        dark = frame(ctx, "Settings")
         SettingsPage(
             engine.sync,
             engine.messages,
@@ -84,4 +86,5 @@ def _register_setup_pages(ctx: AppContext) -> None:
             engine.set_spiral_guard,
             engine.set_virtual_shifting,
             forms,
+            dark,
         )

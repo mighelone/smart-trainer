@@ -667,3 +667,57 @@ async def test_target_tile_shows_the_interval_average(user: User, engine):
     await user.open("/mini")
     await user.should_see("avg ", retries=30)
     await user.should_not_see("trainer command")  # the average takes its line
+
+
+@pytest.mark.parametrize(
+    ("appearance", "dark"), [("system", None), ("light", False), ("dark", True)]
+)
+@pytest.mark.parametrize("path", ["/", "/mini", "/workouts", "/devices", "/history", "/settings"])
+async def test_pages_follow_the_appearance(user: User, engine, path, appearance, dark):
+    engine.settings.update(appearance=appearance)
+    await user.open(path)
+    assert user.find(kind=ui.dark_mode).elements.pop().value is dark
+
+
+async def test_appearance_switch_applies_at_once_and_is_saved(user: User, engine):
+    await user.open("/settings")
+    user.find(kind=ui.toggle, marker="appearance").elements.pop().value = "light"
+    assert engine.settings.appearance == "light"
+    assert user.find(kind=ui.dark_mode).elements.pop().value is False
+
+
+async def test_the_app_serves_its_fonts(user: User, engine):
+    from smart_trainer.ui.theme import CSS, FONTS_DIR
+
+    fonts = sorted(path.name for path in FONTS_DIR.glob("*.woff2"))
+    assert fonts and all(f"/fonts/{name}" in CSS for name in fonts)
+    for name in fonts:
+        response = await user.http_client.get(f"/fonts/{name}")
+        assert response.status_code == 200 and response.content[:4] == b"wOF2"
+
+
+@pytest.mark.parametrize(("showing_dark", "switched_to"), [(True, "light"), (False, "dark")])
+async def test_header_button_switches_light_and_dark(user: User, engine, showing_dark, switched_to):
+    import re
+
+    user.javascript_rules[re.compile(r".*body--dark.*")] = lambda match: showing_dark
+    await user.open("/")  # following the device: only the page knows which mode it shows
+    user.find(marker="light-dark").click()
+    await user.should_see(marker="light-dark")  # let the click's handler run
+    for _ in range(20):
+        if engine.settings.appearance != "system":
+            break
+        await asyncio.sleep(0.05)
+    assert engine.settings.appearance == switched_to
+    assert user.find(kind=ui.dark_mode).elements.pop().value is (switched_to == "dark")
+
+
+async def test_settings_toggle_follows_the_header_button(user: User, engine):
+    await user.open("/settings")
+    engine.settings.update(appearance="dark")  # as the header button does
+    toggle = user.find(kind=ui.toggle, marker="appearance").elements.pop()
+    for _ in range(20):
+        if toggle.value == "dark":
+            break
+        await asyncio.sleep(0.05)
+    assert toggle.value == "dark"

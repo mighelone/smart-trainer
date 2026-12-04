@@ -5,10 +5,11 @@ from __future__ import annotations
 from nicegui import ui
 
 from smart_trainer.ble.device import Device
+from smart_trainer.config import Settings
 from smart_trainer.core.devices import DeviceHub
 from smart_trainer.core.state import ConnState, Role
 from smart_trainer.ui.context import AppContext
-from smart_trainer.ui.theme import apply_theme
+from smart_trainer.ui.theme import DARK_MODE, apply_theme
 
 DOT_COLOR = {
     ConnState.CONNECTED: "#22c55e",
@@ -26,17 +27,20 @@ ROLE_ICON = {
 }
 
 
-def frame(ctx: AppContext, title: str) -> None:
+def frame(ctx: AppContext, title: str) -> ui.dark_mode:
     """Common header with navigation and device status chips.
 
     Args:
         ctx (AppContext): The app's objects.
         title (str): Page title shown in the header.
+
+    Returns:
+        ui.dark_mode: The page's dark mode, to switch it without a reload.
     """
-    apply_theme()
+    dark = apply_theme(ctx.settings.appearance)
     with ui.header().classes("app-header items-center justify-between px-6 py-2"):
         with ui.row().classes("items-center gap-3"):
-            ui.icon("directions_bike", size="sm").classes("text-primary")
+            ui.icon("directions_bike", size="sm").classes("brand-icon")
             ui.label("Smart Trainer").classes("brand")
             if ctx.fake:
                 ui.badge("Demo", color="warning").props("outline").tooltip("Simulated devices")
@@ -49,14 +53,40 @@ def frame(ctx: AppContext, title: str) -> None:
                 ("Settings", "/settings"),
             ):
                 active = label == title
-                ui.button(label, on_click=lambda p=path: ui.navigate.to(p)).props(
-                    f"flat dense padding='6px 14px' color={'white' if active else 'grey-5'}"
+                # color=None: no primary colour, the header's CSS styles the links
+                ui.button(label, on_click=lambda p=path: ui.navigate.to(p), color=None).props(
+                    "flat dense padding='6px 14px'"
                 ).classes("nav-btn" + (" active" if active else ""))
-            ui.button(icon="picture_in_picture_alt", on_click=ctx.window.enter).props(
-                "flat dense padding='6px 10px' color=grey-5"
+            ui.button(icon="picture_in_picture_alt", on_click=ctx.window.enter, color=None).props(
+                "flat dense padding='6px 10px'"
             ).classes("nav-btn").mark("mini").tooltip("Mini overlay: stays on top of other windows")
+            ui.button(
+                icon="contrast", on_click=lambda: switch_light_dark(ctx.settings, dark), color=None
+            ).props("flat dense padding='6px 10px'").classes("nav-btn").mark("light-dark").tooltip(
+                "Switch between light and dark"
+            )
         chips = DeviceChips(ctx.engine.devices)
     ui.timer(2.0, chips.refresh)
+    return dark
+
+
+# True when the page is dark now, whether chosen or following the device
+IS_DARK_JS = "document.body.classList.contains('body--dark')"
+
+
+async def switch_light_dark(settings: Settings, dark: ui.dark_mode) -> None:
+    """Switch the page to the other mode, light or dark, and save the choice.
+
+    The page itself says which mode it shows: with ``"system"`` only the browser knows.
+
+    Args:
+        settings (Settings): User settings, where the appearance is saved.
+        dark (ui.dark_mode): The page's dark mode.
+    """
+    is_dark = await ui.run_javascript(IS_DARK_JS)
+    appearance = "light" if is_dark else "dark"
+    settings.update(appearance=appearance)
+    dark.set_value(DARK_MODE[appearance])
 
 
 class DeviceChips:

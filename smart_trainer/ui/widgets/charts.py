@@ -9,7 +9,9 @@ from nicegui import ui
 from smart_trainer.core.history import History, HistoryPoint
 from smart_trainer.core.workout import Workout, WorkoutRunner
 
-MUTED = "#8a96a3"  # axis labels and text
+MUTED = "#8c877d"  # axis labels and text: a grey that reads on light and dark pages
+GRID = "rgba(128, 122, 112, 0.14)"  # grid lines, faint on both
+AXIS = "rgba(128, 122, 112, 0.3)"  # axis lines
 AXIS_LABEL = {"color": MUTED, "fontSize": 11}
 
 
@@ -33,9 +35,9 @@ def workout_chart(workout: Workout | None, ftp: int, height: str = "h-64", live:
         "grid": {"left": 42, "right": 42, "top": 22, "bottom": 24},
         "tooltip": {
             "trigger": "axis",
-            "backgroundColor": "#19212b",
+            "backgroundColor": "#2e2b27",  # dark on both pages, like a macOS tooltip
             "borderColor": "rgba(255,255,255,0.08)",
-            "textStyle": {"color": "#e8edf2"},
+            "textStyle": {"color": "#f3efe7"},
         },
         "xAxis": _time_axis(workout.duration_s if workout else 600),
         "yAxis": _value_axes(),
@@ -103,7 +105,7 @@ def _time_axis(total_s: int) -> dict:
         "min": 0,
         "max": total_s,
         "axisLabel": {**AXIS_LABEL, ":formatter": 'v => Math.floor(v / 60) + "\'"'},
-        "axisLine": {"lineStyle": {"color": "rgba(255,255,255,0.12)"}},
+        "axisLine": {"lineStyle": {"color": AXIS}},
         "axisTick": {"show": False},
         "splitLine": {"show": False},
     }
@@ -122,7 +124,7 @@ def _value_axes() -> list[dict]:
             "min": 0,
             "nameTextStyle": AXIS_LABEL,
             "axisLabel": AXIS_LABEL,
-            "splitLine": {"lineStyle": {"color": "rgba(255,255,255,0.06)"}},
+            "splitLine": {"lineStyle": {"color": GRID}},
         },
         {
             "type": "value",

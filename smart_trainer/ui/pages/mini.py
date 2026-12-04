@@ -30,7 +30,7 @@ class MiniPage:
         self.live = live
         self.ride = live.ride
         self.window = window
-        apply_theme()
+        apply_theme(settings.appearance)
         with ui.column().classes("mini-page"):
             with ui.row().classes("w-full no-wrap items-stretch gap-2"):
                 with ui.element("div").classes("metric-grid mini-grid"):

@@ -93,7 +93,7 @@ class Tile:
         accent = color or self._default or "var(--faint)"
         if accent != self._accent:
             self._accent = accent
-            self.card.style(f"--accent: {accent}")
+            self.card.style(f"--tile-accent: {accent}")
         if badge != self._badge:
             self._badge = badge
             self.badge.set_text(badge or "")

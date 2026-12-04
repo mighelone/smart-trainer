@@ -180,7 +180,7 @@ def run() -> None:
         app.on_shutdown(_lifetime.aclose)
     ui.run(
         title="Smart Trainer",
-        dark=True,
+        dark=None,  # each page sets it from the appearance setting
         reload=False,
         port=port,
         host="0.0.0.0" if args.lan else "127.0.0.1",
