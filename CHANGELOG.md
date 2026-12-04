@@ -10,6 +10,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-04
+
 ### Added
 - Workout charts (ride page and Workouts page) are coloured by power zone, from your own zones:
   Z1 grey, Z2 teal, Z3 yellow, Z4 orange, Z5 red, Z6 and Z7 purple. Ramps change colour where
