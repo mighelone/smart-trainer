@@ -22,6 +22,7 @@ def test_update_applies_and_saves(settings):
         {"ftp": "lots"},  # wrong type
         {"fpt": 260},  # unknown field
         {"ftp": 260, "power_match": {"settle_s": "soon"}},  # one bad value spoils all
+        {"appearance": "sepia"},  # not one of system, light, dark
     ],
 )
 def test_invalid_update_changes_nothing(settings, changes):
@@ -73,3 +74,9 @@ def test_tests_never_touch_the_real_app_folder_or_keychain(tmp_path):
     assert get_secret("strava", "refresh_token") == "t0k3n"
     assert type(keyring.get_keyring()).__name__ == "MemoryKeyring"
     assert get_api_key() is None  # not even from the developer's INTERVALS_API_KEY
+
+
+def test_appearance_follows_the_device_until_chosen(settings):
+    assert settings.appearance == "system"
+    settings.update(appearance="light")
+    assert Settings.load().appearance == "light"

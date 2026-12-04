@@ -10,11 +10,12 @@ from typing import Any
 
 from nicegui import ui
 
-from smart_trainer.config import Settings
+from smart_trainer.config import Appearance, Settings
 from smart_trainer.core.control import SPIRAL_RELEASE_RPM, SPIRAL_RESUME_RPM
 from smart_trainer.sync.base import Capability
 from smart_trainer.sync.service import SyncService
 from smart_trainer.ui.connections import ConnectionCard, FormFactory
+from smart_trainer.ui.theme import DARK_MODE
 from smart_trainer.ui.widgets.cues import CuePlayer
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class SettingsPage:
         set_spiral_guard: Callable[[bool], None],
         set_virtual_shifting: Callable[[bool], None],
         forms: Mapping[str, FormFactory],
+        dark: ui.dark_mode,
     ) -> None:
         """Build the page.
 
@@ -85,12 +87,14 @@ class SettingsPage:
             set_virtual_shifting (Callable[[bool], None]): Turns virtual shifting on or off
                 (saves the setting and applies it to the trainer control).
             forms (Mapping[str, FormFactory]): Each connection's own settings form, by id.
+            dark (ui.dark_mode): The page's dark mode, switched when the appearance changes.
         """
         self.sync_service = sync
         self.messages = messages
         self._set_spiral_guard = set_spiral_guard
         self._set_virtual_shifting = set_virtual_shifting
         self.forms = forms
+        self.dark = dark
         self.st = settings
         with (
             ui.column().classes("page page-narrow [&_.q-field]:w-full"),
@@ -101,6 +105,8 @@ class SettingsPage:
             self._build_power_match()
             ui.separator()
             self._build_ride()
+            ui.separator()
+            self._build_appearance()
             ui.separator()
             self._build_connections()
 
@@ -172,6 +178,26 @@ class SettingsPage:
             "For a bike with a single cog: shift virtual gears with the − and + buttons on the "
             "ride page (or the - and + keys), and the trainer resists like the road in that gear"
         )
+
+    def _build_appearance(self) -> None:
+        """Build the appearance section: light, dark, or following the device."""
+        ui.label("Appearance").classes("section-title mt-2")
+        ui.toggle(
+            {"system": "System", "light": "Light", "dark": "Dark"},
+            value=self.st.appearance,
+            on_change=lambda ev: self.set_appearance(ev.value),
+        ).mark("appearance").tooltip("System follows your Mac (or the iPad)")
+
+    def set_appearance(self, appearance: Appearance) -> None:
+        """Save the appearance and apply it to this page at once.
+
+        Other open pages take it when they next load.
+
+        Args:
+            appearance (Appearance): ``"system"``, ``"light"`` or ``"dark"``.
+        """
+        self.st.update(appearance=appearance)
+        self.dark.set_value(DARK_MODE[appearance])
 
     def _build_connections(self) -> None:
         """Build the connections section: automatic upload and one card per connection."""

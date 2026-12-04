@@ -6,7 +6,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
@@ -18,6 +18,8 @@ APP_DIR = Path(
     )
 )
 # Coggan power zone upper bounds, % of FTP (the last zone is open-ended)
+Appearance = Literal["system", "light", "dark"]  # "system" follows the device
+
 DEFAULT_POWER_ZONES = (55, 75, 90, 105, 120, 150, 999)
 
 
@@ -102,6 +104,7 @@ class Settings(BaseModel):
         lthr (int | None): Lactate threshold heart rate in bpm.
         max_hr (int | None): Maximum heart rate in bpm.
         profile_synced_at (float | None): Epoch seconds of the last profile sync.
+        appearance (Appearance): Light or dark pages, or ``"system"`` to follow the device.
     """
 
     ftp: int = 250
@@ -124,6 +127,7 @@ class Settings(BaseModel):
     max_hr: int | None = None
     profile_synced_at: float | None = None
     connections: dict[str, ConnectionSettings] = Field(default_factory=dict)
+    appearance: Appearance = "system"
     _readonly: bool = PrivateAttr(default=False)  # demo mode: never write config
 
     @model_validator(mode="before")

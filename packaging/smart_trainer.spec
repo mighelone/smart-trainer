@@ -14,7 +14,10 @@ ICON = ROOT / "packaging" / "icon.icns"
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(ROOT)],
-    datas=[(str(Path(nicegui.__file__).parent), "nicegui")],
+    datas=[
+        (str(Path(nicegui.__file__).parent), "nicegui"),
+        (str(ROOT / "smart_trainer" / "ui" / "static"), "smart_trainer/ui/static"),
+    ],
     hiddenimports=[
         *collect_submodules("bleak.backends.corebluetooth"),
         *collect_submodules("smart_trainer"),

@@ -667,3 +667,30 @@ async def test_target_tile_shows_the_interval_average(user: User, engine):
     await user.open("/mini")
     await user.should_see("avg ", retries=30)
     await user.should_not_see("trainer command")  # the average takes its line
+
+
+@pytest.mark.parametrize(
+    ("appearance", "dark"), [("system", None), ("light", False), ("dark", True)]
+)
+@pytest.mark.parametrize("path", ["/", "/mini", "/workouts", "/devices", "/history", "/settings"])
+async def test_pages_follow_the_appearance(user: User, engine, path, appearance, dark):
+    engine.settings.update(appearance=appearance)
+    await user.open(path)
+    assert user.find(kind=ui.dark_mode).elements.pop().value is dark
+
+
+async def test_appearance_switch_applies_at_once_and_is_saved(user: User, engine):
+    await user.open("/settings")
+    user.find(kind=ui.toggle, marker="appearance").elements.pop().value = "light"
+    assert engine.settings.appearance == "light"
+    assert user.find(kind=ui.dark_mode).elements.pop().value is False
+
+
+async def test_the_app_serves_its_fonts(user: User, engine):
+    from smart_trainer.ui.theme import CSS, FONTS_DIR
+
+    fonts = sorted(path.name for path in FONTS_DIR.glob("*.woff2"))
+    assert fonts and all(f"/fonts/{name}" in CSS for name in fonts)
+    for name in fonts:
+        response = await user.http_client.get(f"/fonts/{name}")
+        assert response.status_code == 200 and response.content[:4] == b"wOF2"

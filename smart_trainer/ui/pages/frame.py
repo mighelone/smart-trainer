@@ -26,17 +26,20 @@ ROLE_ICON = {
 }
 
 
-def frame(ctx: AppContext, title: str) -> None:
+def frame(ctx: AppContext, title: str) -> ui.dark_mode:
     """Common header with navigation and device status chips.
 
     Args:
         ctx (AppContext): The app's objects.
         title (str): Page title shown in the header.
+
+    Returns:
+        ui.dark_mode: The page's dark mode, to switch it without a reload.
     """
-    apply_theme()
+    dark = apply_theme(ctx.settings.appearance)
     with ui.header().classes("app-header items-center justify-between px-6 py-2"):
         with ui.row().classes("items-center gap-3"):
-            ui.icon("directions_bike", size="sm").classes("text-primary")
+            ui.icon("directions_bike", size="sm").classes("brand-icon")
             ui.label("Smart Trainer").classes("brand")
             if ctx.fake:
                 ui.badge("Demo", color="warning").props("outline").tooltip("Simulated devices")
@@ -49,14 +52,16 @@ def frame(ctx: AppContext, title: str) -> None:
                 ("Settings", "/settings"),
             ):
                 active = label == title
-                ui.button(label, on_click=lambda p=path: ui.navigate.to(p)).props(
-                    f"flat dense padding='6px 14px' color={'white' if active else 'grey-5'}"
+                # color=None: no primary colour, the header's CSS styles the links
+                ui.button(label, on_click=lambda p=path: ui.navigate.to(p), color=None).props(
+                    "flat dense padding='6px 14px'"
                 ).classes("nav-btn" + (" active" if active else ""))
-            ui.button(icon="picture_in_picture_alt", on_click=ctx.window.enter).props(
-                "flat dense padding='6px 10px' color=grey-5"
+            ui.button(icon="picture_in_picture_alt", on_click=ctx.window.enter, color=None).props(
+                "flat dense padding='6px 10px'"
             ).classes("nav-btn").mark("mini").tooltip("Mini overlay: stays on top of other windows")
         chips = DeviceChips(ctx.engine.devices)
     ui.timer(2.0, chips.refresh)
+    return dark
 
 
 class DeviceChips:
