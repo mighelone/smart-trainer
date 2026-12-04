@@ -13,6 +13,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 ### Added
 - **Settings → Appearance:** light or dark pages, or **System** (the default) to follow your Mac
   or iPad.
+- A button in the header switches between light and dark on any page. The choice is saved;
+  choose **System** in Settings to follow your device again.
 
 ### Changed
 - A new look: warm colours, orange for the main buttons, rounded buttons and cards, and new

@@ -182,11 +182,14 @@ class SettingsPage:
     def _build_appearance(self) -> None:
         """Build the appearance section: light, dark, or following the device."""
         ui.label("Appearance").classes("section-title mt-2")
+        # Follows the setting, which the header's light/dark button changes too
         ui.toggle(
             {"system": "System", "light": "Light", "dark": "Dark"},
             value=self.st.appearance,
             on_change=lambda ev: self.set_appearance(ev.value),
-        ).mark("appearance").tooltip("System follows your Mac (or the iPad)")
+        ).bind_value_from(self.st, "appearance").mark("appearance").tooltip(
+            "System follows your Mac (or the iPad)"
+        )
 
     def set_appearance(self, appearance: Appearance) -> None:
         """Save the appearance and apply it to this page at once.
@@ -196,7 +199,8 @@ class SettingsPage:
         Args:
             appearance (Appearance): ``"system"``, ``"light"`` or ``"dark"``.
         """
-        self.st.update(appearance=appearance)
+        if appearance != self.st.appearance:  # not when the toggle just follows the setting
+            self.st.update(appearance=appearance)
         self.dark.set_value(DARK_MODE[appearance])
 
     def _build_connections(self) -> None:
