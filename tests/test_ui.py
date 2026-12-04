@@ -524,6 +524,24 @@ async def test_workout_chart_draws_the_target_profile(user: User, engine):
     assert [s["name"] for s in opts["series"]] == ["Target", "Power", "HR"]
     assert opts["series"][0]["data"][0] == [0, 100]  # 50 % of a 200 W FTP
     assert len(opts["yAxis"]) == 2
+    assert [piece["lt"] for piece in opts["visualMap"]["pieces"]] == [300, 420]  # by zone
+
+
+async def test_a_free_ride_chart_has_no_zone_colours(user: User, engine):
+    await user.open("/")
+    await user.should_see(marker="ride-chart")
+    for _ in range(20):  # the page's first refresh builds the chart
+        if _charts(user):
+            break
+        await asyncio.sleep(0.05)
+    [chart] = _charts(user)
+    assert "visualMap" not in chart.options
+
+
+async def test_start_uses_the_main_colour(user: User, engine):
+    await user.open("/")
+    start = user.find(kind=ui.button, content="Start").elements.pop()
+    assert start.props["color"] == "primary"
 
 
 async def test_workout_preview_chart_is_compact(user: User, engine):

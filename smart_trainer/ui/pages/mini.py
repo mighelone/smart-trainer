@@ -46,7 +46,7 @@ class MiniPage:
         with ui.column().classes("gap-1 justify-center shrink-0"):
             self.btn_start = (
                 ui.button(icon="play_arrow", on_click=lambda: start_ride(ride))
-                .props("color=positive dense")
+                .props("color=primary dense")
                 .mark("mini-start")
                 .tooltip("Start")
             )

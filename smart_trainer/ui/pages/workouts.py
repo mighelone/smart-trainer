@@ -92,7 +92,9 @@ class WorkoutsPage:
                 ui.button(
                     "Ride this", icon="play_arrow", on_click=lambda w=wo: self.choose(w)
                 ).props("color=positive")
-            workout_chart(wo, self.settings.ftp, height="h-28", live=False)
+            workout_chart(
+                wo, self.settings.ftp, self.settings.power_zones, height="h-28", live=False
+            )
 
     def choose(self, wo: Workout | None) -> None:
         """Select a workout for the next ride and go to the ride page.

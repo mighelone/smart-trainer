@@ -124,7 +124,7 @@ class RidePage:
         with ui.row().classes("items-center gap-3 w-full"):
             self.btn_start = ui.button(
                 "Start", icon="play_arrow", on_click=lambda: start_ride(self.ride)
-            ).props("color=positive padding='6px 24px'")
+            ).props("color=primary padding='6px 24px'")
             self.btn_pause = ui.button(
                 "Pause", icon="pause", on_click=lambda: self.ride.toggle_pause()
             ).props("color=primary padding='6px 20px'")
@@ -272,7 +272,7 @@ class RidePage:
             return
         self.holder.clear()
         with self.holder:
-            self.chart = workout_chart(wo, self.ftp)
+            self.chart = workout_chart(wo, self.ftp, self.settings.power_zones)
         self.live = LiveChart(self.chart, self.ride.history, free_ride=wo is None)
         self.chart_workout = wo
 

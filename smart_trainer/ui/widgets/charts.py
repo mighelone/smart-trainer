@@ -6,21 +6,37 @@ import json
 
 from nicegui import ui
 
+from smart_trainer.config import DEFAULT_POWER_ZONES
 from smart_trainer.core.history import History, HistoryPoint
-from smart_trainer.core.workout import Workout, WorkoutRunner
+from smart_trainer.core.workout import Step, Workout, WorkoutRunner
+from smart_trainer.ui.widgets.tiles import ZONE_COLORS, zone_index
 
 MUTED = "#8c877d"  # axis labels and text: a grey that reads on light and dark pages
 GRID = "rgba(128, 122, 112, 0.14)"  # grid lines, faint on both
 AXIS = "rgba(128, 122, 112, 0.3)"  # axis lines
 AXIS_LABEL = {"color": MUTED, "fontSize": 11}
+FREE_RIDE_COLOR = "rgba(128, 122, 112, 0.35)"  # a step without a target: no zone
+# The power line contrasts with the page: dark on light pages, light on dark ones. The chart is
+# a canvas that CSS can't reach, so the browser picks the colour when it draws (see _APPEND_JS).
+POWER_COLOR_JS = "document.body.classList.contains('body--dark') ? '#f3efe7' : '#1c1a17'"
 
 
-def workout_chart(workout: Workout | None, ftp: int, height: str = "h-64", live: bool = True):
+def workout_chart(
+    workout: Workout | None,
+    ftp: int,
+    zones: list[int] | None = None,
+    height: str = "h-64",
+    live: bool = True,
+):
     """Create an ECharts chart of the workout target, optionally with live series.
+
+    The target is filled with the colour of its power zone.
 
     Args:
         workout (Workout | None): Workout whose target profile is drawn.
         ftp (int): Rider's FTP in watts, used to convert targets to watts.
+        zones (list[int] | None): Power zone upper bounds as % of FTP; ``None`` uses the
+            default zones.
         height (str): Tailwind height class for the chart.
         live (bool): Include the live power and heart-rate series.
 
@@ -43,6 +59,8 @@ def workout_chart(workout: Workout | None, ftp: int, height: str = "h-64", live:
         "yAxis": _value_axes(),
         "series": series if live else series[:1],
     }
+    if workout and workout.steps:
+        opts["visualMap"] = _zone_colors(workout, ftp, zones or list(DEFAULT_POWER_ZONES))
     if not live:
         _make_compact(opts)
     return ui.echart(opts).classes(f"w-full {height}")
@@ -58,15 +76,83 @@ def _series(workout: Workout | None, ftp: int) -> list[dict]:
     Returns:
         list[dict]: The ECharts series.
     """
-    target = _line("Target", "#4f8cff", 1, step=False, z=1)
-    target["lineStyle"]["opacity"] = 0.8
-    target["areaStyle"] = {"opacity": 0.28, "color": "#4f8cff"}
+    # No colour of its own: the visual map colours it by zone
+    target = {
+        "type": "line",
+        "name": "Target",
+        "data": [],
+        "showSymbol": False,
+        "z": 1,
+        "lineStyle": {"width": 1, "opacity": 0.9},
+        "areaStyle": {"opacity": 0.8},
+    }
     if workout:
         target["data"] = [[t, round(w)] for t, w in WorkoutRunner(workout, ftp).profile()]
     # lttb: drawn downsampled in the browser, keeping the peaks
-    power = _line("Power", "#facc15", 1.5, sampling="lttb", z=3)
+    power = _line("Power", "", 1.5, sampling="lttb", z=3)
+    power["lineStyle"] = {"width": 1.5, ":color": POWER_COLOR_JS}
     hr = _line("HR", "#f43f5e", 1.5, yAxisIndex=1, sampling="lttb", z=2)
     return [target, power, hr]
+
+
+def _zone_colors(workout: Workout, ftp: int, zones: list[int]) -> dict:
+    """An ECharts visual map that colours the target series by zone along the time axis.
+
+    Args:
+        workout (Workout): The workout drawn.
+        ftp (int): Rider's FTP in watts.
+        zones (list[int]): Power zone upper bounds as % of FTP.
+
+    Returns:
+        dict: The visual map: one piece per stretch of time with one colour.
+    """
+    pieces = []
+    for start, step in zip(workout.step_starts(), workout.steps, strict=True):
+        for begin, end, color in zone_stretches(step, start, ftp, zones):
+            pieces.append({"gte": begin, "lt": end, "color": color})
+    return {
+        "type": "piecewise",
+        "show": False,
+        "dimension": 0,  # time: each stretch of the workout gets its own colour
+        "seriesIndex": 0,
+        "pieces": pieces,
+        "outOfRange": {"color": FREE_RIDE_COLOR},
+    }
+
+
+def zone_stretches(
+    step: Step, start: float, ftp: int, zones: list[int]
+) -> list[tuple[float, float, str]]:
+    """Split a step into stretches of one zone colour.
+
+    A steady step is one stretch. A ramp is cut where its target crosses a zone limit.
+
+    Args:
+        step (Step): The step.
+        start (float): When the step starts, in seconds from the workout start.
+        ftp (int): Rider's FTP in watts.
+        zones (list[int]): Power zone upper bounds as % of FTP.
+
+    Returns:
+        list[tuple[float, float, str]]: ``(begin, end, colour)`` in seconds, in order.
+    """
+    end = start + step.duration_s
+    first, last = step.target_w(0, ftp), step.target_w(1, ftp)
+    if first is None or last is None or ftp <= 0:
+        return [(start, end, FREE_RIDE_COLOR)]
+    cuts = [start, end]
+    if first != last:
+        for bound in zones:
+            watts = bound * ftp / 100
+            if min(first, last) < watts < max(first, last):
+                cuts.append(start + (watts - first) / (last - first) * step.duration_s)
+    cuts.sort()
+    stretches = []
+    for begin, finish in zip(cuts, cuts[1:], strict=False):
+        middle = first + (last - first) * ((begin + finish) / 2 - start) / step.duration_s
+        color = ZONE_COLORS[min(zone_index(middle / ftp * 100, zones), len(ZONE_COLORS) - 1)]
+        stretches.append((begin, finish, color))
+    return stretches
 
 
 def _line(name: str, color: str, width: float, **extra: object) -> dict:
@@ -167,8 +253,10 @@ _APPEND_JS = """
   }
   if (d.axis) Object.assign(el.options.xAxis, d.axis);
   if (!el.chart) return;  // not drawn yet: it will draw from el.options when mounted
+  // the page may have switched between light and dark since the last points
+  series[1].lineStyle = {...series[1].lineStyle, color: %(power_color)s};
   el.chart.setOption({
-    series: [{}, {data: series[1].data}, {data: series[2].data}],
+    series: [{}, {data: series[1].data, lineStyle: series[1].lineStyle}, {data: series[2].data}],
     ...(d.axis ? {xAxis: d.axis} : {}),
   });
 })()
@@ -274,5 +362,6 @@ class LiveChart:
                 opts["xAxis"].update(axis)
         payload = {"power": power, "hr": hr, "max": self.history.maxlen, "axis": axis}
         self.chart.client.run_javascript(
-            _APPEND_JS % {"id": self.chart.id, "data": json.dumps(payload)}
+            _APPEND_JS
+            % {"id": self.chart.id, "data": json.dumps(payload), "power_color": POWER_COLOR_JS}
         )

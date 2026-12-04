@@ -81,7 +81,7 @@ class MainTiles:
         size = "sm" if compact else "lg"
         power, hr = ("Power", "HR") if compact else ("Power · 3s", "Heart rate")
         self.power = Tile(power, "W", icon="bolt", size=size, accent="#facc15")
-        self.target = Tile("Target", "W", icon="adjust", size=size, accent="#4f8cff")
+        self.target = Tile("Target", "W", icon="adjust", size=size, accent="var(--accent)")
         self.hr = Tile(hr, "bpm", icon="favorite", size=size, accent="#f43f5e")
         self.cadence = Tile("Cadence", "rpm", icon="autorenew", size=size, accent="#a78bfa")
 
