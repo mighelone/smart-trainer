@@ -81,6 +81,19 @@ def roles_for(role: Role, settings: Settings) -> list[Role]:
     return roles
 
 
+ROLE_NAME = {"hr": "Heart rate"}  # roles whose value doesn't read well capitalized
+
+
+def role_pills(roles: list[str]) -> None:
+    """Show a device's roles as small labels, e.g. "Trainer" and "Power".
+
+    Args:
+        roles (list[str]): Role values (``"trainer"``, ``"power"``, ...).
+    """
+    for role in roles:
+        ui.label(ROLE_NAME.get(role, role.capitalize())).classes("pill").mark("role")
+
+
 class CalibrationDialog:
     """Guided calibration of one device, rendered into a (reused) dialog.
 
@@ -126,7 +139,7 @@ class CalibrationDialog:
         with dialog, ui.card().classes("w-[32rem] max-w-full"):
             spin_down = dev.CALIBRATION == CalibrationKind.SPIN_DOWN
             title = "Spin-down calibration" if spin_down else "Zero-offset calibration"
-            ui.label(f"{title}: {dev.name}").classes("text-xl font-bold")
+            ui.label(f"{title}: {dev.name}").classes("dialog-title")
             with ui.column().classes("gap-1"):
                 for number, text in enumerate(CALIBRATION_STEPS[dev.CALIBRATION], 1):
                     ui.label(f"{number}. {text}")
@@ -138,7 +151,9 @@ class CalibrationDialog:
             self.live.set_visibility(False)
             self.result_lbl = ui.label().classes("text-base")
             with ui.row().classes("w-full justify-end"):
-                self.start_btn = ui.button("Start", icon="play_arrow", on_click=self.start)
+                self.start_btn = ui.button("Start", icon="play_arrow", on_click=self.start).props(
+                    "color=primary"
+                )
                 self.cancel_btn = ui.button("Cancel", on_click=self.cancel).props("flat")
                 self.close_btn = ui.button("Close", on_click=dialog.close).props("flat")
             self.cancel_btn.set_visibility(False)
@@ -269,23 +284,25 @@ class DevicesPage:
             if not self.devices:
                 ui.label("No devices yet: scan below.").classes("hint")
             for did, dev in self.devices.items():
-                self._paired_card(did, dev, ", ".join(sorted(roles_by_dev.get(did, []))) or "-")
+                self._paired_card(did, dev, sorted(roles_by_dev.get(did, [])))
 
-    def _paired_card(self, did: str, dev: Device, used_for: str) -> None:
-        """Render one paired device with its calibrate and forget buttons.
+    def _paired_card(self, did: str, dev: Device, roles: list[str]) -> None:
+        """Render one paired device with its roles and its calibrate and forget buttons.
 
         Args:
             did (str): Device id.
             dev (Device): The device.
-            used_for (str): Roles the device is assigned to, for display.
+            roles (list[str]): Roles the device is assigned to.
         """
         with ui.card().classes("w-full panel"), ui.row().classes("items-center w-full"):
             ui.element("span").classes("dev-dot").style(
                 f"background: {DOT_COLOR[dev.state]}"
             ).tooltip(str(dev.state))
-            with ui.column().classes("gap-0"):
+            with ui.column().classes("gap-1"):
                 ui.label(dev.name).classes("list-title")
-                ui.label(f"{dev.DRIVER} · used for {used_for}").classes("list-sub")
+                with ui.row().classes("items-center gap-1"):
+                    role_pills(roles)
+                    ui.label(dev.DRIVER).classes("list-sub ml-1")
             ui.space()
             if isinstance(dev, Calibratable):
                 blocker = self.calibration.blocker(did)
@@ -361,11 +378,12 @@ class DevicesPage:
             found (Discovered): The discovered device.
         """
         with ui.card().classes("w-full panel"), ui.row().classes("items-center w-full"):
-            with ui.column().classes("gap-0"):
+            with ui.column().classes("gap-1"):
                 ui.label(found.name).classes("list-title")
-                signal = "network" if found.rssi is None else f"RSSI {found.rssi}"
-                details = [", ".join(sorted(found.roles)), signal]
-                ui.label(" · ".join(details)).classes("list-sub")
+                with ui.row().classes("items-center gap-1"):
+                    role_pills(sorted(found.roles))
+                    signal = "network" if found.rssi is None else f"RSSI {found.rssi}"
+                    ui.label(signal).classes("list-sub ml-1")
             ui.space()
             driver = DRIVERS[found.drivers[0]]
             for role in USE_LABEL:

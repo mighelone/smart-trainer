@@ -94,7 +94,11 @@ class HistoryPage:
         with self.listing:
             if not sessions:
                 ui.label("No sessions recorded yet.").classes("hint")
-            for session in sessions[: self.limit]:
+            month = None
+            for session in sessions[: self.limit]:  # most recent first
+                if (started := f"{session.started:%B %Y}") != month:
+                    month = started
+                    ui.label(month).classes("month-title").mark("history-month")
                 self._session_card(session, uploaders)
         self.more.set_visibility(len(sessions) > self.limit)
 
@@ -111,15 +115,19 @@ class HistoryPage:
             uploaders (list[Connection]): Connections that can upload rides.
         """
         names = {c.id: c.name for c in uploaders}
-        with ui.card().classes("w-full panel"), ui.row().classes("items-center w-full"):
+        with (
+            ui.card().classes("w-full panel"),
+            ui.row().classes("items-center w-full no-wrap"),
+        ):
             icon, color = session_icon(session)
             ui.icon(icon, color=color, size="sm")
-            with ui.column().classes("gap-0"):
-                ui.label(session.name).classes("list-title")
-                when = f"{session.started:%a %d %b %Y %H:%M}"
-                ui.label(f"{when} · {fmt_time(session.elapsed_s)} · {session.status}").classes(
-                    "list-sub"
-                )
+            with ui.column().classes("gap-0 min-w-0"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.label(session.name).classes("list-title")
+                    if session.status == "active":
+                        ui.label("Unfinished").classes("pill pill-warn").mark("unfinished")
+                when = f"{session.started:%a %d %b %H:%M}"
+                ui.label(f"{when} · {fmt_time(session.elapsed_s)}").classes("list-sub")
                 shown = [c.id for c in uploaders if c.usable or c.id in session.uploads]
                 shown += [cid for cid in session.uploads if cid not in shown]
                 if session.status == "finished" and shown:

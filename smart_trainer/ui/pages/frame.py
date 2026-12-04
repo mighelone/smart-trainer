@@ -17,6 +17,14 @@ DOT_COLOR = {
     ConnState.DISCONNECTED: "#ef4444",
     None: "#5b6774",
 }
+# Menu links: label, path and icon (alone on a narrow window, see .nav-btn in theme.py)
+NAV = (
+    ("Ride", "/", "pedal_bike"),
+    ("Workouts", "/workouts", "grid_view"),
+    ("Devices", "/devices", "bluetooth"),
+    ("History", "/history", "history"),
+    ("Settings", "/settings", "settings"),
+)
 ROLE_ICON = {
     Role.TRAINER: "pedal_bike",
     Role.POWER: "bolt",
@@ -38,25 +46,21 @@ def frame(ctx: AppContext, title: str) -> ui.dark_mode:
         ui.dark_mode: The page's dark mode, to switch it without a reload.
     """
     dark = apply_theme(ctx.settings.appearance)
-    with ui.header().classes("app-header items-center justify-between px-6 py-2"):
+    with ui.header().classes("app-header items-center justify-between no-wrap px-6 py-2"):
         with ui.row().classes("items-center gap-3"):
             ui.icon("directions_bike", size="sm").classes("brand-icon")
-            ui.label("Smart Trainer").classes("brand")
+            ui.label("Smart Trainer").classes("brand brand-name")
             if ctx.fake:
                 ui.badge("Demo", color="warning").props("outline").tooltip("Simulated devices")
-        with ui.row().classes("gap-1"):
-            for label, path in (
-                ("Ride", "/"),
-                ("Workouts", "/workouts"),
-                ("Devices", "/devices"),
-                ("History", "/history"),
-                ("Settings", "/settings"),
-            ):
+        with ui.row().classes("gap-1 no-wrap"):
+            for label, path, icon in NAV:
                 active = label == title
                 # color=None: no primary colour, the header's CSS styles the links
-                ui.button(label, on_click=lambda p=path: ui.navigate.to(p), color=None).props(
-                    "flat dense padding='6px 14px'"
-                ).classes("nav-btn" + (" active" if active else ""))
+                ui.button(
+                    label, icon=icon, on_click=lambda p=path: ui.navigate.to(p), color=None
+                ).props("flat dense padding='6px 14px'").classes(
+                    "nav-btn nav-link" + (" active" if active else "")
+                ).mark(f"nav-{label.lower()}").tooltip(label)
             ui.button(icon="picture_in_picture_alt", on_click=ctx.window.enter, color=None).props(
                 "flat dense padding='6px 10px'"
             ).classes("nav-btn").mark("mini").tooltip("Mini overlay: stays on top of other windows")
@@ -111,7 +115,7 @@ class DeviceChips:
         self.devices = devices
         self._dots: dict[Role, ui.element] = {}
         self._tips: dict[Role, ui.tooltip] = {}
-        with ui.row().classes("gap-2"):
+        with ui.row().classes("gap-2 no-wrap"):
             for role in self.ROLES:
                 with ui.element("div").classes("dev-chip").mark(f"chip-{role.value}"):
                     ui.icon(ROLE_ICON[role], size="16px")

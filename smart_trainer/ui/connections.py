@@ -118,7 +118,7 @@ class IntervalsForm:
             .mark("intervals-athlete")
         )
         with ui.row():
-            ui.button("Save", icon="save", on_click=self.save).props("color=positive").mark(
+            ui.button("Save", icon="save", on_click=self.save).props("color=primary").mark(
                 "intervals-save"
             )
             ui.button("Test connection", icon="wifi_tethering", on_click=self.test).props(
