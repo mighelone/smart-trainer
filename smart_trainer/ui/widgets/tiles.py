@@ -100,7 +100,9 @@ class Tile:
             self.badge.set_visibility(badge is not None)
 
 
-ZONE_COLORS = ("#94a3b8", "#3b82f6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7")
+# Z1 recovery grey, Z2 endurance teal, Z3 tempo yellow, Z4 threshold orange, Z5 VO2max red,
+# Z6-Z7 anaerobic purples: warm shades that read on light and dark pages
+ZONE_COLORS = ("#8e8b82", "#5bb8a4", "#e8c35a", "#e8875a", "#e0524a", "#a77bd9", "#8a5cc7")
 NO_ZONE_COLOR = "#64748b"
 
 

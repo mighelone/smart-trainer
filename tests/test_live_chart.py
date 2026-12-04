@@ -156,6 +156,7 @@ const el = {
   chart: {setOption: (o) => calls.push(o)},
 };
 globalThis.getElement = (id) => (id === 7 ? el : undefined);
+globalThis.document = {body: {classList: {contains: (name) => name === "body--dark"}}};
 %s;
 console.log(JSON.stringify({options: el.options, calls}));
 """
@@ -182,3 +183,4 @@ def test_append_script_in_javascript():
     [call] = result["calls"]
     assert call["series"][0] == {} and call["series"][1]["data"] == series[1]["data"]
     assert call["xAxis"] == {"min": 0, "max": 600}
+    assert call["series"][1]["lineStyle"]["color"] == "#f3efe7"  # light line on a dark page
