@@ -215,6 +215,31 @@ body, .q-page, .nicegui-content {
   font-weight: 600; font-size: 1.05rem;
 }
 .field-label { color: var(--muted); font-size: 0.85rem; font-weight: 500; }
+/* ---------------------------------------------------------- workout cards */
+.workout-grid {
+  display: grid; width: 100%; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.workout-grid:empty { display: none; }
+.q-card.workout-card {
+  cursor: pointer; padding: 14px 16px 12px; min-width: 0;  /* lets long text end in "…" */
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.q-card.workout-card:hover, .q-card.workout-card:focus-visible {
+  transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14) !important;
+  outline: none;
+}
+.q-card.workout-card.selected { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.card-title {
+  width: 100%; font-family: var(--font-display); font-weight: 600; font-size: 1.3rem;
+  line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-sub {
+  width: 100%; color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.section-count { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .list-title { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; }
 .list-sub { color: var(--muted); font-size: 0.85rem; }
 """

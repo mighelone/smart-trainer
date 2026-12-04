@@ -225,14 +225,16 @@ def _value_axes() -> list[dict]:
 
 
 def _make_compact(opts: dict) -> None:
-    """Turn the options into a compact preview: power axis only, no gridlines.
+    """Turn the options into a card preview: the shape alone, no axes, labels or tooltip.
 
     Args:
         opts (dict): Chart options, changed in place.
     """
     opts["yAxis"] = opts["yAxis"][:1]
-    opts["yAxis"][0].update(name="", splitNumber=2, splitLine={"show": False})
-    opts["grid"].update(top=8, right=12)
+    opts["yAxis"][0].update(show=False)
+    opts["xAxis"].update(show=False)
+    opts["grid"] = {"left": 0, "right": 0, "top": 2, "bottom": 0}
+    opts["tooltip"] = {"show": False}
 
 
 FREE_RIDE_WINDOW_S = 1200  # a free ride shows the last 20 minutes

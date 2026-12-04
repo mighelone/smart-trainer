@@ -431,7 +431,7 @@ async def test_start_rides_the_selected_workout(user: User, engine):
     workout = Workout("Picked", [Step(600, 0.6)])
     engine.ride.select(workout)
     await user.open("/workouts")
-    await user.should_see("Selected: Picked")
+    await user.should_see("Picked")
     await user.open("/")
     await user.should_see("Picked")
     user.find("Start").click()
@@ -551,7 +551,8 @@ async def test_workout_preview_chart_is_compact(user: User, engine):
     assert previews
     for chart in previews:
         assert [s["name"] for s in chart.options["series"]] == ["Target"]
-        assert len(chart.options["yAxis"]) == 1
+        assert chart.options["xAxis"]["show"] is False  # the shape alone, no axes
+        assert all(axis["show"] is False for axis in chart.options["yAxis"])
 
 
 async def test_gear_buttons_shift_in_slope_mode(user: User, engine):
@@ -739,3 +740,92 @@ async def test_settings_toggle_follows_the_header_button(user: User, engine):
             break
         await asyncio.sleep(0.05)
     assert toggle.value == "dark"
+
+
+async def test_clicking_a_card_selects_the_workout(user: User, engine):
+    await user.open("/workouts")
+    user.find(marker="workout-vo2max-5x3").click()
+    await user.should_see("Start", retries=20)  # back on the ride page
+    assert engine.ride.next_workout and engine.ride.next_workout.name == "VO2max 5x3"
+
+
+async def test_the_selected_workout_is_outlined(user: User, engine):
+    from smart_trainer.core.library import builtin_workouts
+
+    engine.ride.select(builtin_workouts()[0])
+    await user.open("/workouts")
+    [card] = user.find(marker="workout-sweet-spot-3x10").elements
+    [other] = user.find(marker="workout-vo2max-5x3").elements
+    assert "selected" in card.classes and "selected" not in other.classes
+
+
+@pytest.fixture
+async def planned_context(pages, tmp_path, settings):
+    """App context with a connection that has two workouts planned."""
+    from datetime import date, timedelta
+
+    from smart_trainer.core.workout import Step, Workout
+    from smart_trainer.sync.base import Capability, Connection, PlannedWorkout
+
+    class Planner(Connection):
+        id, name = "planner", "Planner"
+        capabilities = frozenset({Capability.WORKOUTS})
+
+        def is_configured(self) -> bool:
+            return True
+
+        async def test(self) -> str:
+            return "me"
+
+        async def list_workouts(self, oldest, newest, ftp, zones=None):
+            def planned(day, name):
+                workout = Workout(name, [Step(3900, 0.7)])
+                return PlannedWorkout(name, day, name, workout, workout.duration_s)
+
+            today = date.today()
+            return [planned(today + timedelta(days=1), "Later"), planned(today, "Now")]
+
+    engine = Engine.from_settings(
+        settings, sessions=tmp_path, connections=lambda: [Planner(settings)]
+    )
+    strava = StravaAuthorization(settings, 8080, open_url=lambda url: None)
+    pages.register_pages(AppContext(engine=engine, settings=settings, strava=strava, fake=True))
+    async with engine:
+        yield engine
+
+
+async def test_planned_workouts_come_first_with_their_day(user: User, planned_context):
+    await user.open("/workouts")
+    await user.should_see("1 h 05 min · Today", retries=20)
+    await user.should_see("2 cycling workouts planned")
+    [now] = user.find(marker="workout-now").elements
+    [built_in] = user.find(marker="workout-sweet-spot-3x10").elements
+    assert now.parent_slot and built_in.parent_slot
+    planned_grid, built_in_grid = now.parent_slot.parent, built_in.parent_slot.parent
+    titles = [
+        el.text
+        for el in planned_grid.descendants()
+        if isinstance(el, ui.label) and "card-title" in el.classes
+    ]
+    assert titles == ["Now", "Later"]  # by day
+    assert planned_grid.id < built_in_grid.id  # the planned grid comes first on the page
+
+
+async def test_an_imported_selection_is_shown_on_its_own(user: User, engine):
+    from smart_trainer.core.workout import Step, Workout
+
+    engine.ride.select(Workout("From a file", [Step(600, 0.6)]))
+    await user.open("/workouts")
+    await user.should_see("Selected")
+    [card] = user.find(marker="workout-from-a-file").elements
+    assert "selected" in card.classes
+
+
+async def test_a_built_in_selection_isnt_shown_twice(user: User, engine):
+    from smart_trainer.core.library import builtin_workouts
+
+    engine.ride.select(builtin_workouts()[1])  # a copy: the page builds its own list
+    await user.open("/workouts")
+    cards = user.find(marker="workout-vo2max-5x3").elements
+    assert all("selected" in card.classes for card in cards)
+    await user.should_not_see("Selected")
