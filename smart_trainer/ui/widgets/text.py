@@ -21,6 +21,19 @@ def fmt_time(seconds: float | None) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 
+def fmt_duration(seconds: float) -> str:
+    """Format a workout's length in words, rounded to the minute.
+
+    Args:
+        seconds (float): Duration in seconds.
+
+    Returns:
+        str: E.g. ``"45 min"`` or ``"1 h 05 min"``.
+    """
+    hours, minutes = divmod(round(max(0, seconds) / 60), 60)
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
 def fmt(value, digits: int = 0, unit: str = "") -> str:
     """Format a number with a fixed number of decimals and an optional unit.
 

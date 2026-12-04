@@ -20,6 +20,9 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
   choose **System** in Settings to follow your device again.
 
 ### Changed
+- The **Workouts** page shows the workouts as a grid of cards: a small zone-coloured chart, the
+  name, and the length with the planned day or description. Click a card to choose the workout;
+  the chosen one has an orange outline. **Free ride** is orange.
 - A new look: warm colours, orange for the main buttons, rounded buttons and cards, and new
   fonts (Barlow Condensed for titles and the big numbers, Inter for the rest). The fonts come
   with the app, so it looks the same offline.

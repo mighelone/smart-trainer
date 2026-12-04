@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import date, timedelta
 
 from nicegui import ui
@@ -14,7 +15,7 @@ from smart_trainer.core.workout import Workout, parse_zwo
 from smart_trainer.sync.base import Capability
 from smart_trainer.sync.service import SyncService
 from smart_trainer.ui.widgets.charts import workout_chart
-from smart_trainer.ui.widgets.text import fmt_time
+from smart_trainer.ui.widgets.text import fmt_duration
 
 log = logging.getLogger(__name__)
 
@@ -39,19 +40,33 @@ class WorkoutsPage:
         self.ride = ride
         self.sync = sync
         self.settings = settings
+        builtins = builtin_workouts()
         with ui.column().classes("page"):
-            if selected := ride.next_workout:
-                with ui.row().classes("items-center gap-2"):
-                    ui.icon("check_circle", color="positive")
-                    ui.label(f"Selected: {selected.name}").classes("list-title")
+            self._build_selected(builtins)
             self._build_toolbar()
             self.status = ui.label("").classes("hint")
-            self.listing = ui.column().classes("w-full gap-3")
-            ui.label("Built-in workouts").classes("section-title mt-4")
-            with ui.column().classes("w-full gap-3"):
-                for wo in builtin_workouts():
+            self.listing = ui.element("div").classes("workout-grid")
+            with ui.row().classes("items-baseline gap-2 mt-4"):
+                ui.label("Built-in").classes("section-title")
+                ui.label(str(len(builtins))).classes("section-count")
+            with ui.element("div").classes("workout-grid"):
+                for wo in builtins:
                     self.workout_card(wo, wo.description)
         ui.timer(0.1, self.load, once=True)
+
+    def _build_selected(self, builtins: list[Workout]) -> None:
+        """Show the selected workout on its own when no list below has it (e.g. a .zwo).
+
+        Args:
+            builtins (list[Workout]): The built-in workouts shown below.
+        """
+        selected = self.ride.next_workout
+        with ui.column().classes("w-full gap-2") as self.selected_box:
+            ui.label("Selected").classes("section-title")
+            with ui.element("div").classes("workout-grid"):
+                if selected is not None:
+                    self.workout_card(selected, selected.description)
+        self.selected_box.set_visibility(selected is not None and selected not in builtins)
 
     def _build_toolbar(self) -> None:
         """Build the title row with the refresh, free ride and import buttons."""
@@ -60,10 +75,11 @@ class WorkoutsPage:
             ui.label(
                 "Planned on " + " & ".join(c.name for c in sources) if sources else "Planned"
             ).classes("section-title")
+            self.planned_count = ui.label("").classes("section-count self-baseline")
             ui.space()
             ui.button("Refresh", icon="refresh", on_click=self.load).props("color=secondary")
             ui.button("Free ride", icon="all_inclusive", on_click=lambda: self.choose(None)).props(
-                "color=secondary"
+                "color=primary"
             )
             uploader = (
                 ui.upload(auto_upload=True, on_upload=self.import_zwo)
@@ -74,27 +90,36 @@ class WorkoutsPage:
                 "Import .zwo", icon="upload_file", on_click=lambda: uploader.run_method("pickFiles")
             ).props("color=secondary")
 
-    def workout_card(self, wo: Workout, subtitle: str) -> None:
-        """Render a workout card with its profile and a "Ride this" button.
+    def workout_card(self, wo: Workout, subtitle: str) -> ui.card:
+        """Render a workout card: its zone chart, name and one line; a click selects it.
 
         Args:
             wo (Workout): The workout to show.
-            subtitle (str): Text shown under the workout name.
+            subtitle (str): Shown after the duration, e.g. the planned day. The duration
+                comes first so a long subtitle never hides it.
+
+        Returns:
+            ui.card: The card.
         """
-        with ui.card().classes("w-full panel gap-2"):
-            with ui.row().classes("items-center w-full"):
-                with ui.column().classes("gap-0"):
-                    ui.label(wo.name).classes("list-title")
-                    ui.label(
-                        f"{subtitle} · {fmt_time(wo.duration_s)} · {len(wo.steps)} steps"
-                    ).classes("list-sub")
-                ui.space()
-                ui.button(
-                    "Ride this", icon="play_arrow", on_click=lambda w=wo: self.choose(w)
-                ).props("color=positive")
+        # Equal, not the same object: the lists are rebuilt each time the page loads
+        selected = wo == self.ride.next_workout
+        card = (
+            ui.card()
+            .classes("workout-card gap-2" + (" selected" if selected else ""))
+            .props("tabindex=0")  # reachable with the keyboard, chosen with Enter
+            .mark(card_marker(wo))
+        )
+        with card:
             workout_chart(
-                wo, self.settings.ftp, self.settings.power_zones, height="h-28", live=False
+                wo, self.settings.ftp, self.settings.power_zones, height="h-16", live=False
             )
+            ui.label(wo.name).classes("card-title")
+            ui.label(" · ".join(x for x in (fmt_duration(wo.duration_s), subtitle) if x)).classes(
+                "card-sub"
+            )
+        card.on("click", lambda w=wo: self.choose(w))
+        card.on("keydown.enter", lambda w=wo: self.choose(w))
+        return card
 
     def choose(self, wo: Workout | None) -> None:
         """Select a workout for the next ride and go to the ride page.
@@ -123,6 +148,7 @@ class WorkoutsPage:
     async def load(self) -> None:
         """Load planned workouts from the connected services into the listing."""
         self.listing.clear()
+        self.planned_count.set_text("")
         sources = self.sync.connected(Capability.WORKOUTS)
         if not sources:
             names = " or ".join(c.name for c in self.sync.with_capability(Capability.WORKOUTS))
@@ -151,6 +177,9 @@ class WorkoutsPage:
             else "No cycling workouts planned in the next 7 days."
         )
         self.status.set_text(" · ".join(errors) if errors and not planned else text)
+        self.planned_count.set_text(str(len(planned)) if planned else "")
+        if any(p.workout == self.ride.next_workout for p in planned):
+            self.selected_box.set_visibility(False)  # outlined in the planned list instead
         with self.listing:
             for planned_workout in planned:
                 label = (
@@ -159,3 +188,15 @@ class WorkoutsPage:
                     else planned_workout.day.strftime("%a %d %b")
                 )
                 self.workout_card(planned_workout.workout, label)
+
+
+def card_marker(wo: Workout) -> str:
+    """Test marker of a workout's card, from its name.
+
+    Args:
+        wo (Workout): The workout.
+
+    Returns:
+        str: E.g. ``"workout-sweet-spot-3x10"``.
+    """
+    return "workout-" + re.sub(r"[^a-z0-9]+", "-", wo.name.lower()).strip("-")

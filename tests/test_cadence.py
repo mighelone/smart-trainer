@@ -147,3 +147,13 @@ def test_step_texts_show_the_cadence_target():
     assert next_step_text(Step(30, 2.0, text="Sprint", cadence=110), 200) == (
         "Sprint · 400 W for 00:30 @ 110 rpm"
     )
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(45 * 60, "45 min"), (3900, "1 h 05 min"), (7200, "2 h 00 min"), (20, "0 min")],
+)
+def test_fmt_duration(seconds, text):
+    from smart_trainer.ui.widgets.text import fmt_duration
+
+    assert fmt_duration(seconds) == text
