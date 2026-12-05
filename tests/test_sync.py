@@ -97,6 +97,27 @@ async def test_finalize_uploads_to_every_connection(tmp_path):
     assert "Flaky upload failed: server down" in messages
 
 
+async def test_upload_description_says_which_power_is_which(tmp_path):
+    good, *_ = _conns()
+    store, _ = _store(tmp_path, [good])
+    rec = Recorder.create(store.directory, "Two meters", 200, None, now=1_700_000_000)
+    for index in range(3):
+        snap = Snapshot(power=200, pedal_power=200, trainer_power=215)
+        rec.record(snap, index, None, False, "erg", now=1_700_000_000 + index)
+    await store.finalize(rec, upload=True)
+    rec.close()
+    assert good.uploads[0].description == "Power: pedals · Power2: trainer"
+
+
+async def test_one_power_device_uploads_no_description(tmp_path):
+    good, *_ = _conns()
+    store, _ = _store(tmp_path, [good])
+    rec = _recorded(store)
+    await store.finalize(rec, upload=True)
+    rec.close()
+    assert good.uploads[0].description == ""
+
+
 async def test_retry_skips_connections_already_done(tmp_path):
     good, flaky, _ = _conns()
     store, _ = _store(tmp_path, [good, flaky])

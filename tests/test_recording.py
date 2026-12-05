@@ -6,6 +6,7 @@ import textwrap
 from pathlib import Path
 
 import fitdecode
+import pytest
 
 from smart_trainer.core.recorder import Recorder, find_unfinished
 from smart_trainer.core.state import Snapshot
@@ -96,3 +97,46 @@ def test_records_the_mean_power_of_the_second(tmp_path):
     [row] = rec.samples()
     assert row["power"] == 230  # not the last reading (260)
     rec.close()
+
+
+def _power_records(fit):
+    with fitdecode.FitReader(fit) as fr:
+        return [f for f in fr if isinstance(f, fitdecode.FitDataMessage) and f.name == "record"]
+
+
+@pytest.mark.parametrize(
+    ("source", "power", "power2"),
+    [
+        ("pedals", [200, 201, 202], [215, 216, 217]),
+        ("trainer", [215, 216, 217], [200, 201, 202]),
+    ],
+)
+def test_the_second_power_device_is_exported_as_power2(tmp_path, source, power, power2):
+    rec = Recorder.create(tmp_path, "Two meters", 250, None, now=1_700_000_000)
+    for second in range(3):
+        pedals, trainer = 200 + second, 215 + second
+        rec.record(
+            Snapshot(
+                power=pedals if source == "pedals" else trainer,
+                pedal_power=pedals,
+                trainer_power=trainer,
+            ),
+            second,
+            None,
+            False,
+            "erg",
+            now=1_700_000_000 + second,
+        )
+    records = _power_records(export_fit(rec, tmp_path / "out.fit"))
+    rec.close()
+    assert [r.get_value("power") for r in records] == power
+    assert [r.get_value("Power2") for r in records] == power2
+
+
+def test_one_power_device_exports_no_power2(tmp_path):
+    rec = Recorder.create(tmp_path, "One meter", 250, None, now=1_700_000_000)
+    rec.record(Snapshot(power=200, trainer_power=200), 0, None, False, "erg", now=1_700_000_000)
+    [record] = _power_records(export_fit(rec, tmp_path / "out.fit"))
+    rec.close()
+    assert record.get_value("power") == 200
+    assert not record.has_field("Power2")

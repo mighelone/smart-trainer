@@ -5,9 +5,13 @@ from __future__ import annotations
 from itertools import pairwise
 from pathlib import Path
 
+from fit_tool.base_type import BaseType
+from fit_tool.developer_field import DeveloperField
 from fit_tool.fit_file_builder import FitFileBuilder
 from fit_tool.profile.messages.activity_message import ActivityMessage
+from fit_tool.profile.messages.developer_data_id_message import DeveloperDataIdMessage
 from fit_tool.profile.messages.event_message import EventMessage
+from fit_tool.profile.messages.field_description_message import FieldDescriptionMessage
 from fit_tool.profile.messages.file_id_message import FileIdMessage
 from fit_tool.profile.messages.lap_message import LapMessage
 from fit_tool.profile.messages.record_message import RecordMessage
@@ -24,9 +28,19 @@ from fit_tool.profile.profile_type import (
     SubSport,
 )
 
+from smart_trainer.core.power_channels import power_channels
 from smart_trainer.core.recorder import Recorder
 
 GAP_S = 5.0  # a hole longer than this (pause, crash) becomes a timer stop/start
+
+# The second power device goes in a developer field (FIT SDK: "Developer Data"). intervals.icu
+# reads a field named "Power2" in watts as its second power stream, with no setup:
+# https://forum.intervals.icu/t/secondary-power-trace-added/87030
+POWER2_NAME = "Power2"
+POWER2_DEV_INDEX = 0  # developer_data_index: the only developer in the file
+POWER2_FIELD = 0  # field_definition_number of Power2 within that developer
+POWER_FIELD_NUM = 7  # the record message's own power field, which Power2 mirrors
+APP_ID = b"SmartTrainerApp1"  # the 16-byte application_id that identifies our developer fields
 
 
 def _ms(seconds: float) -> int:
@@ -148,11 +162,53 @@ def _timer_event(timestamp: float, et: EventType) -> EventMessage:
     return event
 
 
-def _record(row) -> RecordMessage:
+def _power2_definition() -> list[DeveloperDataIdMessage | FieldDescriptionMessage]:
+    """Build the messages that declare the Power2 developer field.
+
+    Returns:
+        list[DeveloperDataIdMessage | FieldDescriptionMessage]: The developer id and the
+        field description; they must come before the first record that uses the field.
+    """
+    developer = DeveloperDataIdMessage()
+    developer.developer_data_index = POWER2_DEV_INDEX
+    developer.application_id = APP_ID
+    field = FieldDescriptionMessage()
+    field.developer_data_index = POWER2_DEV_INDEX
+    field.field_definition_number = POWER2_FIELD
+    field.fit_base_type_id = BaseType.UINT16.value
+    field.field_name = POWER2_NAME
+    field.units = "watts"
+    field.native_field_num = POWER_FIELD_NUM
+    return [developer, field]
+
+
+def _power2(watts: float) -> DeveloperField:
+    """Build the Power2 value of one record.
+
+    Args:
+        watts (float): The second device's power.
+
+    Returns:
+        DeveloperField: The field, declared by ``_power2_definition``.
+    """
+    field = DeveloperField(
+        developer_data_index=POWER2_DEV_INDEX,
+        field_id=POWER2_FIELD,
+        name=POWER2_NAME,
+        base_type=BaseType.UINT16,
+        units="watts",
+        size=2,  # one uint16
+    )
+    field.set_value(0, round(watts))
+    return field
+
+
+def _record(row, power2_column: str | None = None) -> RecordMessage:
     """Build a FIT record message from one sample.
 
     Args:
         row (sqlite3.Row): Recorded sample.
+        power2_column (str | None): Sample column written as Power2, or ``None`` for none.
 
     Returns:
         RecordMessage: The record, with only the fields the sample has.
@@ -161,6 +217,8 @@ def _record(row) -> RecordMessage:
     record.timestamp = _ms(row["t"])
     if row["power"] is not None:
         record.power = round(row["power"])
+    if power2_column and row[power2_column] is not None:
+        record.developer_fields = [_power2(row[power2_column])]
     if row["hr"] is not None:
         record.heart_rate = int(row["hr"])
     if row["cadence"] is not None:
@@ -172,12 +230,13 @@ def _record(row) -> RecordMessage:
     return record
 
 
-def _add_records(builder: FitFileBuilder, rows) -> float:
+def _add_records(builder: FitFileBuilder, rows, power2_column: str | None) -> float:
     """Add the records, with timer stop/start events around gaps longer than ``GAP_S``.
 
     Args:
         builder (FitFileBuilder): Builder to add the messages to.
         rows (list[sqlite3.Row]): Unpaused samples, in time order.
+        power2_column (str | None): Sample column written as Power2, or ``None`` for none.
 
     Returns:
         float: Total timer time in seconds (gaps excluded).
@@ -192,7 +251,7 @@ def _add_records(builder: FitFileBuilder, rows) -> float:
                 builder.add(_timer_event(row["t"], EventType.START))
             else:
                 timer_s += gap
-        builder.add(_record(row))
+        builder.add(_record(row, power2_column))
         prev = row["t"]
     builder.add(_timer_event(rows[-1]["t"], EventType.STOP_ALL))
     return timer_s
@@ -269,7 +328,8 @@ def export_fit(rec: Recorder, out_path: Path) -> Path:
     """Export a recorded session to a FIT activity file.
 
     Paused samples are skipped and gaps longer than ``GAP_S`` become
-    timer stop/start events. One lap is written per recorded lap number.
+    timer stop/start events. One lap is written per recorded lap number. When the ride had
+    two power devices, the second one is written as ``Power2`` (see ``power_channels``).
 
     Args:
         rec (Recorder): The session to export.
@@ -287,7 +347,11 @@ def export_fit(rec: Recorder, out_path: Path) -> Path:
 
     builder = FitFileBuilder(auto_define=True, min_string_size=50)
     builder.add(_file_id(rows[0]["t"]))
-    timer_s = _add_records(builder, rows)
+    channels = power_channels(rows)
+    if channels:
+        for message in _power2_definition():
+            builder.add(message)
+    timer_s = _add_records(builder, rows, channels.second_column if channels else None)
     laps = _laps(rows)
     for lap in laps:
         builder.add(lap)

@@ -7,6 +7,7 @@ import logging
 from collections import deque
 from pathlib import Path
 
+from smart_trainer.core.power_channels import power_channels
 from smart_trainer.core.recorder import Recorder, SessionInfo, read_info
 from smart_trainer.core.workout import Workout
 from smart_trainer.export.fit import export_fit
@@ -50,6 +51,23 @@ def _export_fit(path: Path) -> Path:
         return export_fit(rec, path.with_suffix(".fit"))
     finally:
         rec.close()
+
+
+def _description(path: Path) -> str:
+    """Build the activity description of a session (safe in a worker thread).
+
+    Args:
+        path (Path): Path of the session SQLite file.
+
+    Returns:
+        str: Which device is Power and which is Power2 when the ride had both, else ``""``.
+    """
+    rec = Recorder.open(path)
+    try:
+        channels = power_channels(rec.samples())
+    finally:
+        rec.close()
+    return channels.description if channels else ""
 
 
 class SessionStore:
@@ -180,6 +198,7 @@ class SessionStore:
         ride = RideUpload(
             fit,
             info.name,
+            description=await asyncio.to_thread(_description, rec.path),
             started_at=info.started_at,
             workout_source_id=info.workout.source_id if info.workout else None,
         )
