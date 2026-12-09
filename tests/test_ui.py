@@ -899,7 +899,7 @@ async def test_mini_erg_switch_turns_erg_off_and_shows_the_level(user: User, min
     user.find(marker="mini-erg").click()
     assert not engine.ride.erg_enabled
     await user.should_see("Level 15/38", retries=20)
-    await user.should_see(marker="mini-step-bar")  # the interval bar stays next to the gauge
+    await user.should_see(marker="mini-step-bar")  # the interval bar stays next to the level
     engine.controller.shift(1)  # as a controller press does, outside the page
     await user.should_see("Level 16/38", retries=20)
     user.find(marker="mini-erg").click()

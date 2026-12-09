@@ -16,8 +16,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
   which intervals.icu shows as a second power line. The ride's description says which is
   which, e.g. "Power: pedals · Power2: trainer".
 - The mini overlay has an **ERG** switch during a workout. With ERG off, and in a free ride,
-  a segmented gauge shows the resistance level (e.g. "Level 16/38") or, in slope mode with
-  virtual shifting, the gear (e.g. "Gear 8/15").
+  it shows the resistance level (e.g. "Level 16/38") or, in slope mode with virtual shifting,
+  the gear (e.g. "Gear 8/15"), next to the interval's progress bar.
 
 ## [0.8.0] - 2026-12-04
 

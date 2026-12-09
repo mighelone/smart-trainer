@@ -203,26 +203,9 @@ body, .q-page, .nicegui-content {
   text-overflow: ellipsis; max-width: 60%;
 }
 .mini-step.mini-warn { color: var(--q-warning); font-weight: 600; }
-/* the interval bar keeps some room next to the level gauge; the step text gives way first */
-.mini-step-bar { min-width: 120px; }
-.mini-level-box { flex: 0 1 280px; }
 .mini-level {
   font-size: 0.8rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-/* one segment per level: the dividers are a repeating gradient over the fill, in the page
-   colour, so the gauge is built once and only the fill width and --segments change */
-.level-gauge {
-  --segments: 1;
-  position: relative; height: 8px; border-radius: 999px; overflow: hidden;
-  background: var(--surface-2);
-}
-.level-gauge::after {
-  content: ""; position: absolute; inset: 0;
-  background: repeating-linear-gradient(to right,
-    transparent 0 calc(100% / var(--segments) - 2px),
-    var(--bg) calc(100% / var(--segments) - 2px) calc(100% / var(--segments)));
-}
-.level-fill { height: 100%; background: var(--q-primary); transition: width 0.2s; }
 
 /* -------------------------------------------------------------- ride page */
 .status-bar {

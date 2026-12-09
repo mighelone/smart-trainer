@@ -69,19 +69,16 @@ class MiniPage:
             ).mark("mini-expand").tooltip("Back to the full app")
 
     def _build_step_line(self) -> None:
-        """Build the step line: interval progress, level gauge under manual control, and ERG."""
+        """Build the step line: interval progress, level under manual control, and ERG."""
         with ui.row().classes("w-full items-center no-wrap gap-3"):
             self.step_label = ui.label("").classes("mini-step")
             self.step_bar = (
                 ui.linear_progress(value=0, show_value=False)
                 .props("rounded size=5px color=primary instant-feedback")
-                .classes("step-progress mini-step-bar grow")
+                .classes("step-progress grow")
                 .mark("mini-step-bar")
             )
-            with ui.row().classes("mini-level-box items-center no-wrap gap-2") as self.level_box:
-                self.level_label = ui.label("").classes("mini-level").mark("mini-level")
-                with ui.element("div").classes("level-gauge grow") as self.level_gauge:
-                    self.level_fill = ui.element("div").classes("level-fill")
+            self.level_label = ui.label("").classes("mini-level").mark("mini-level")
             self.erg = (
                 ui.switch(
                     "ERG",
@@ -155,10 +152,10 @@ class MiniPage:
         self.intensity_box.set_visibility(riding and has_workout)
 
     def _show_erg_and_level(self, has_workout: bool) -> None:
-        """Show the ERG switch in a workout, and the level gauge under manual control.
+        """Show the ERG switch in a workout, and the level under manual control.
 
         The interval progress bar shows in every workout; under manual control (a free ride,
-        or a workout with ERG off) the level gauge shows next to it.
+        or a workout with ERG off) the level shows next to it, e.g. "Level 16/38".
 
         Args:
             has_workout (bool): Whether the ride follows a workout.
@@ -168,13 +165,8 @@ class MiniPage:
             self.erg.value = self.ride.erg_enabled  # changed on the ride page or another client
         level = self.controller.level
         manual = not (has_workout and self.ride.erg_enabled)
-        self.level_box.set_visibility(manual and level is not None)
+        self.level_label.set_visibility(manual and level is not None)
         self.step_bar.set_visibility(has_workout)
-        if level is None:
-            return
-        current, count = level
-        kind = "Level" if self.controller.mode == Mode.RESISTANCE else "Gear"
-        self.level_label.set_text(f"{kind} {current}/{count}")
-        # --segments draws the dividers (see .level-gauge in the theme)
-        self.level_gauge.style(f"--segments: {count}")
-        self.level_fill.style(f"width: {100 * current / count:.1f}%")
+        if level is not None:
+            kind = "Level" if self.controller.mode == Mode.RESISTANCE else "Gear"
+            self.level_label.set_text(f"{kind} {level[0]}/{level[1]}")
