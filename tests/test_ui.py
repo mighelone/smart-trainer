@@ -880,3 +880,43 @@ async def test_menu_links_have_icons_for_narrow_windows(user: User, engine):
     for name in ("ride", "workouts", "devices", "history", "settings"):
         [link] = user.find(marker=f"nav-{name}").elements
         assert link.props["icon"]
+
+
+@pytest.fixture
+async def mini_workout(user: User, engine):
+    """A workout in progress, seen in the mini overlay."""
+    from smart_trainer.core.workout import Step, Workout
+
+    engine.ride.start(Workout("Mini", [Step(600, 0.6)]))
+    await user.open("/mini")
+    await user.should_see(marker="mini-erg", retries=20)
+    return engine
+
+
+async def test_mini_erg_switch_turns_erg_off_and_shows_the_level(user: User, mini_workout):
+    engine = mini_workout
+    await user.should_not_see(marker="mini-level", retries=20)  # ERG: no level to shift
+    user.find(marker="mini-erg").click()
+    assert not engine.ride.erg_enabled
+    await user.should_see("Level 15/38", retries=20)
+    engine.controller.shift(1)  # as a controller press does, outside the page
+    await user.should_see("Level 16/38", retries=20)
+    user.find(marker="mini-erg").click()
+    assert engine.ride.erg_enabled
+    await user.should_not_see(marker="mini-level", retries=20)
+
+
+async def test_mini_erg_switch_follows_the_ride(user: User, mini_workout):
+    mini_workout.ride.set_erg(False)  # e.g. from the ride page or another client
+    await user.should_see("Level 15/38", retries=20)
+    switch = user.find(kind=ui.switch, marker="mini-erg").elements.pop()
+    assert switch.value is False
+
+
+async def test_mini_shows_the_gear_in_a_free_ride(user: User, engine):
+    engine.set_virtual_shifting(True)
+    engine.controller.set_target(Mode.SLOPE, 2.0)
+    await user.open("/mini")
+    user.find(marker="mini-start").click()
+    await user.should_see("Gear 8/15", retries=20)
+    await user.should_not_see(marker="mini-erg")

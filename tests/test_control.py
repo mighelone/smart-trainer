@@ -348,6 +348,25 @@ async def test_without_a_gearbox_shifting_does_nothing(trainer):
     assert not controller.shifting and _last(trainer) == ("slope", 2.0)
 
 
+@pytest.mark.parametrize(
+    ("mode", "gearbox", "level"),
+    [
+        (Mode.RESISTANCE, False, (25, 38)),
+        (Mode.RESISTANCE, True, (25, 38)),
+        (Mode.SLOPE, True, (NEUTRAL_GEAR + 1, 15)),
+        (Mode.SLOPE, False, None),  # no virtual gears: a shift changes nothing
+        (Mode.ERG, True, None),
+    ],
+)
+def test_level_is_what_a_shift_moves(mode, gearbox, level):
+    controller = TrainerController(
+        PowerMatch(), gearbox=VirtualGearbox(rider_kg=lambda: 75.0) if gearbox else None
+    )
+    controller.set_target(mode, 21.5 if mode == Mode.RESISTANCE else 2.0)
+    controller.shift(1)
+    assert controller.level == level
+
+
 def test_turning_shifting_off_and_on_starts_in_the_real_gear(geared):
     geared.shift(4)
     geared.set_gearbox(None)

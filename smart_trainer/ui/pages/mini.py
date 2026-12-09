@@ -5,6 +5,7 @@ from __future__ import annotations
 from nicegui import ui
 
 from smart_trainer.config import Settings
+from smart_trainer.core.control import Mode
 from smart_trainer.core.ride import RideState
 from smart_trainer.core.workout import WorkoutRunner
 from smart_trainer.ui.context import LiveRide
@@ -29,6 +30,7 @@ class MiniPage:
         """
         self.live = live
         self.ride = live.ride
+        self.controller = live.controller
         self.window = window
         apply_theme(settings.appearance)
         with ui.column().classes("mini-page"):
@@ -67,13 +69,26 @@ class MiniPage:
             ).mark("mini-expand").tooltip("Back to the full app")
 
     def _build_step_line(self) -> None:
-        """Build the step line and its progress bar."""
+        """Build the step line: progress bar, or level gauge under manual control, and ERG."""
         with ui.row().classes("w-full items-center no-wrap gap-3"):
             self.step_label = ui.label("").classes("mini-step")
             self.step_bar = (
                 ui.linear_progress(value=0, show_value=False)
                 .props("rounded size=5px color=primary instant-feedback")
                 .classes("step-progress grow")
+            )
+            with ui.row().classes("grow items-center no-wrap gap-2") as self.level_box:
+                self.level_label = ui.label("").classes("mini-level").mark("mini-level")
+                with ui.element("div").classes("level-gauge grow") as self.level_gauge:
+                    self.level_fill = ui.element("div").classes("level-fill")
+            self.erg = (
+                ui.switch(
+                    "ERG",
+                    value=self.ride.erg_enabled,
+                    on_change=lambda ev: self.ride.set_erg(ev.value),
+                )
+                .props("dense")
+                .mark("mini-erg")
             )
 
     def refresh(self) -> None:
@@ -89,6 +104,7 @@ class MiniPage:
             add="mini-warn" if status else "", remove="" if status else "mini-warn"
         )
         self._show_buttons(riding, has_workout=runner is not None)
+        self._show_erg_and_level(has_workout=runner is not None)
 
     def _show_workout_step(self, runner: WorkoutRunner) -> str:
         """Show the current step in the interval tile and progress bar.
@@ -136,3 +152,29 @@ class MiniPage:
         self.btn_pause.set_visibility(riding)
         self.btn_pause.props(f"icon={'play_arrow' if self.ride.manual_pause else 'pause'}")
         self.intensity_box.set_visibility(riding and has_workout)
+
+    def _show_erg_and_level(self, has_workout: bool) -> None:
+        """Show the ERG switch in a workout, and the level gauge under manual control.
+
+        Under manual control (a free ride, or a workout with ERG off) the gauge takes the place
+        of the step progress bar: the interval tile still counts the step down.
+
+        Args:
+            has_workout (bool): Whether the ride follows a workout.
+        """
+        self.erg.set_visibility(has_workout)
+        if self.erg.value != self.ride.erg_enabled:
+            self.erg.value = self.ride.erg_enabled  # changed on the ride page or another client
+        level = self.controller.level
+        manual = not (has_workout and self.ride.erg_enabled)
+        show_level = manual and level is not None
+        self.level_box.set_visibility(show_level)
+        self.step_bar.set_visibility(not show_level)
+        if level is None:
+            return
+        current, count = level
+        kind = "Level" if self.controller.mode == Mode.RESISTANCE else "Gear"
+        self.level_label.set_text(f"{kind} {current}/{count}")
+        # --segments draws the dividers (see .level-gauge in the theme)
+        self.level_gauge.style(f"--segments: {count}")
+        self.level_fill.style(f"width: {100 * current / count:.1f}%")

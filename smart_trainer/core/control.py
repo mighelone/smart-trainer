@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from smart_trainer.ble.device import ControllableTrainer, Device
 from smart_trainer.config import PowerMatch
-from smart_trainer.core.shifting import VirtualGearbox
+from smart_trainer.core.shifting import GEAR_COUNT, VirtualGearbox
 from smart_trainer.core.state import Assignment, Snapshot
 
 log = logging.getLogger(__name__)
@@ -307,6 +307,20 @@ class TrainerController:
         if self.mode == Mode.RESISTANCE:
             return True
         return self.gearbox is not None and self.mode == Mode.SLOPE
+
+    @property
+    def level(self) -> tuple[int, int] | None:
+        """The step a shift moves, out of how many: the resistance level or the virtual gear.
+
+        Returns:
+            tuple[int, int] | None: ``(current, count)``, both 1-based, or ``None`` when
+            :attr:`shifting` is off (ERG, or slope without virtual gears).
+        """
+        if self.mode == Mode.RESISTANCE:
+            return resistance_level(self.resistance_pct), RESISTANCE_LEVEL_COUNT
+        if self.gearbox is not None and self.mode == Mode.SLOPE:
+            return self.gearbox.gear, GEAR_COUNT
+        return None
 
     def shift(self, steps: int) -> None:
         """Make the trainer harder (positive steps) or easier, when :attr:`shifting`.
