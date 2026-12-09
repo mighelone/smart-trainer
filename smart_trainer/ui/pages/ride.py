@@ -8,7 +8,7 @@ from nicegui import ui
 from nicegui.events import KeyEventArguments
 
 from smart_trainer.config import Settings
-from smart_trainer.core.control import RESISTANCE_LEVEL_COUNT, Mode, resistance_level
+from smart_trainer.core.control import Mode
 from smart_trainer.core.ride import RideState
 from smart_trainer.core.shifting import GEAR_COUNT, VirtualGearbox
 from smart_trainer.core.state import Snapshot
@@ -370,9 +370,10 @@ class RidePage:
         if manual and self.slider.value != target:
             self.slider.value = target  # moved by a shift
         self.gear_box.set_visibility(controller.shifting)
+        level = controller.level
         self.level_label.set_visibility(not has_slider)
-        if not has_slider:
-            self.level_label.set_text(f"{resistance_level(target)}/{RESISTANCE_LEVEL_COUNT}")
+        if not has_slider and level is not None:
+            self.level_label.set_text(f"{level[0]}/{level[1]}")
         gearbox = controller.gearbox
         geared = gearbox is not None and mode == Mode.SLOPE
         self.gear_label.set_visibility(geared)

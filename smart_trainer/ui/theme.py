@@ -203,6 +203,9 @@ body, .q-page, .nicegui-content {
   text-overflow: ellipsis; max-width: 60%;
 }
 .mini-step.mini-warn { color: var(--q-warning); font-weight: 600; }
+.mini-level {
+  font-size: 0.8rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
 
 /* -------------------------------------------------------------- ride page */
 .status-bar {
