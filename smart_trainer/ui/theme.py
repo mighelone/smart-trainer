@@ -203,6 +203,9 @@ body, .q-page, .nicegui-content {
   text-overflow: ellipsis; max-width: 60%;
 }
 .mini-step.mini-warn { color: var(--q-warning); font-weight: 600; }
+/* the interval bar keeps some room next to the level gauge; the step text gives way first */
+.mini-step-bar { min-width: 120px; }
+.mini-level-box { flex: 0 1 280px; }
 .mini-level {
   font-size: 0.8rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }

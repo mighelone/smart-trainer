@@ -899,6 +899,7 @@ async def test_mini_erg_switch_turns_erg_off_and_shows_the_level(user: User, min
     user.find(marker="mini-erg").click()
     assert not engine.ride.erg_enabled
     await user.should_see("Level 15/38", retries=20)
+    await user.should_see(marker="mini-step-bar")  # the interval bar stays next to the gauge
     engine.controller.shift(1)  # as a controller press does, outside the page
     await user.should_see("Level 16/38", retries=20)
     user.find(marker="mini-erg").click()
@@ -920,3 +921,4 @@ async def test_mini_shows_the_gear_in_a_free_ride(user: User, engine):
     user.find(marker="mini-start").click()
     await user.should_see("Gear 8/15", retries=20)
     await user.should_not_see(marker="mini-erg")
+    await user.should_not_see(marker="mini-step-bar")  # no interval to count down

@@ -69,15 +69,16 @@ class MiniPage:
             ).mark("mini-expand").tooltip("Back to the full app")
 
     def _build_step_line(self) -> None:
-        """Build the step line: progress bar, or level gauge under manual control, and ERG."""
+        """Build the step line: interval progress, level gauge under manual control, and ERG."""
         with ui.row().classes("w-full items-center no-wrap gap-3"):
             self.step_label = ui.label("").classes("mini-step")
             self.step_bar = (
                 ui.linear_progress(value=0, show_value=False)
                 .props("rounded size=5px color=primary instant-feedback")
-                .classes("step-progress grow")
+                .classes("step-progress mini-step-bar grow")
+                .mark("mini-step-bar")
             )
-            with ui.row().classes("grow items-center no-wrap gap-2") as self.level_box:
+            with ui.row().classes("mini-level-box items-center no-wrap gap-2") as self.level_box:
                 self.level_label = ui.label("").classes("mini-level").mark("mini-level")
                 with ui.element("div").classes("level-gauge grow") as self.level_gauge:
                     self.level_fill = ui.element("div").classes("level-fill")
@@ -156,8 +157,8 @@ class MiniPage:
     def _show_erg_and_level(self, has_workout: bool) -> None:
         """Show the ERG switch in a workout, and the level gauge under manual control.
 
-        Under manual control (a free ride, or a workout with ERG off) the gauge takes the place
-        of the step progress bar: the interval tile still counts the step down.
+        The interval progress bar shows in every workout; under manual control (a free ride,
+        or a workout with ERG off) the level gauge shows next to it.
 
         Args:
             has_workout (bool): Whether the ride follows a workout.
@@ -167,9 +168,8 @@ class MiniPage:
             self.erg.value = self.ride.erg_enabled  # changed on the ride page or another client
         level = self.controller.level
         manual = not (has_workout and self.ride.erg_enabled)
-        show_level = manual and level is not None
-        self.level_box.set_visibility(show_level)
-        self.step_bar.set_visibility(not show_level)
+        self.level_box.set_visibility(manual and level is not None)
+        self.step_bar.set_visibility(has_workout)
         if level is None:
             return
         current, count = level
