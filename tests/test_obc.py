@@ -4,17 +4,25 @@ import asyncio
 
 import pytest
 
-from smart_trainer.ble.device import DriverId
+from smart_trainer.ble.device import ButtonAction, DriverId
 from smart_trainer.config import Settings
 from smart_trainer.core.devices import DeviceHub
 from smart_trainer.core.state import ConnState, Role
 from smart_trainer.obc.device import APP_ID, NO_CONTROLLER, OpenBikeControl
 from smart_trainer.obc.discovery import to_discovered
-from smart_trainer.obc.protocol import ButtonState, DeviceStatus, encode_app_info, parse
+from smart_trainer.obc.protocol import (
+    ButtonState,
+    DeviceStatus,
+    ObcButton,
+    encode_app_info,
+    parse,
+)
 
 SERVICE = "BikeControl._openbikecontrol._tcp.local."
 UP_PRESSED, UP_RELEASED = b"\x01\x01\x01", b"\x01\x01\x00"
 DOWN_PRESSED, DOWN_RELEASED = b"\x01\x02\x01", b"\x01\x02\x00"
+PAUSE_PRESSED, PAUSE_RELEASED = b"\x01\x33\x01", b"\x01\x33\x00"
+CHANGE_MODE_PRESSED, CHANGE_MODE_RELEASED = b"\x01\x38\x01", b"\x01\x38\x00"
 
 
 @pytest.mark.parametrize(
@@ -26,6 +34,8 @@ DOWN_PRESSED, DOWN_RELEASED = b"\x01\x02\x01", b"\x01\x02\x00"
         (b"\x02\x55\x01", [DeviceStatus(85, True)]),
         (b"\x02\xff\x00", [DeviceStatus(None, False)]),
         (b"\x02\x55\x01\x01\x02\x01", [DeviceStatus(85, True), ButtonState({2: 1})]),
+        (b"\x01\x33\x01\x34\x00", [ButtonState({0x33: 1, 0x34: 0})]),
+        (b"\x01\x38\x01", [ButtonState({0x38: 1})]),
         (b"\x03\x01\x00\x00", []),  # not a message a device sends
         (b"", []),
     ],
@@ -104,7 +114,8 @@ async def test_each_connection_starts_with_app_info_and_ends_when_the_device_han
     assert link.opened == [SERVICE, SERVICE]
     for writer in link.writers:
         assert writer.sent.startswith(bytes([0x04, 0x01, len(APP_ID), *APP_ID.encode()]))
-        assert writer.sent.endswith(b"\x02\x01\x02")  # handles two buttons: shift up and down
+        buttons = list(ObcButton)
+        assert writer.sent.endswith(bytes([len(buttons), *buttons]))
         assert writer.closed
 
 
@@ -124,6 +135,32 @@ async def test_presses_shift_once_each(device, link, shifts):
     await _receive(link, UP_PRESSED, UP_RELEASED, DOWN_PRESSED, DOWN_RELEASED)
     await _receive(link, UP_PRESSED, UP_PRESSED, UP_RELEASED)  # still held: one shift
     assert shifts == [1, -1, 1]
+
+
+async def test_presses_trigger_pause_and_mode_actions_once_each(device, link):
+    actions: list[ButtonAction] = []
+    hub = DeviceHub(Settings(auto_upload=False), lambda reading: None, on_action=actions.append)
+    hub.add(device, [Role.SHIFTER])
+    await asyncio.sleep(0.01)
+    assert device.state is ConnState.CONNECTED
+    try:
+        await _receive(
+            link,
+            PAUSE_PRESSED,
+            PAUSE_PRESSED,  # still held: one action
+            PAUSE_RELEASED,
+            PAUSE_PRESSED,
+            PAUSE_RELEASED,
+            CHANGE_MODE_PRESSED,
+            CHANGE_MODE_RELEASED,
+        )
+        assert actions == [
+            ButtonAction.TOGGLE_PAUSE,
+            ButtonAction.TOGGLE_PAUSE,
+            ButtonAction.TOGGLE_ERG,
+        ]
+    finally:
+        await hub.stop_all()
 
 
 async def test_buttons_the_app_doesnt_handle_are_ignored(device, link, shifts):

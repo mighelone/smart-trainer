@@ -32,10 +32,12 @@ MAX_TEXT = 32  # longest app id or version, in UTF-8 bytes
 
 
 class ObcButton(IntEnum):
-    """Button ids the app handles (PROTOCOL.md, "Gear shifting")."""
+    """Button ids the app handles (PROTOCOL.md, "Gear shifting" and "Training Controls")."""
 
     SHIFT_UP = 0x01
     SHIFT_DOWN = 0x02
+    PAUSE = 0x33
+    CHANGE_MODE = 0x38
 
 
 @dataclass(frozen=True)

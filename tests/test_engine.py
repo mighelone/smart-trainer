@@ -335,16 +335,92 @@ async def test_shifter_presses_step_the_resistance(tmp_path):
 
 async def test_only_the_assigned_shifter_shifts():
     shifts: list[int] = []
+    actions: list = []
     settings = Settings(auto_upload=False)
-    hub = DeviceHub(settings, on_reading=lambda reading: None, on_shift=shifts.append)
+    hub = DeviceHub(
+        settings,
+        on_reading=lambda reading: None,
+        on_shift=shifts.append,
+        on_action=actions.append,
+    )
     assigned, other = fake.FakeShifter("shifter-a"), fake.FakeShifter("shifter-b")
     hub.add(assigned, [Role.SHIFTER])
     hub.add(other)
     assigned.press(ObcButton.SHIFT_UP)
+    assigned.press(ObcButton.PAUSE)
     other.press(ObcButton.SHIFT_UP)  # another relay of the same controller
     other.press(ObcButton.SHIFT_DOWN)
+    other.press(ObcButton.PAUSE)
+    other.press(ObcButton.CHANGE_MODE)
     assert shifts == [1]
+    assert len(actions) == 1
     await hub.stop_all()
+
+
+async def test_shifter_toggles_pause_on_an_active_ride(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, world):
+        shifter = fake.FakeShifter(world=world)
+        engine.devices.add(shifter, [Role.SHIFTER])
+
+        # Outside a ride, pressing pause does nothing.
+        shifter.press(ObcButton.PAUSE)
+        assert not engine.ride.manual_pause
+
+        engine.ride.start(None)
+        shifter.press(ObcButton.PAUSE)
+        assert engine.ride.manual_pause
+
+        shifter.press(ObcButton.PAUSE)
+        assert not engine.ride.manual_pause
+
+
+async def test_shifter_toggles_erg_in_a_workout(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, world):
+        shifter = fake.FakeShifter(world=world)
+        engine.devices.add(shifter, [Role.SHIFTER])
+        engine.ride.start(Workout("T", [Step(600, 0.8)]))
+        await _ride(engine, 2, 1_700_000_000)
+        assert engine.ride.erg_enabled
+        assert trainer.mode == "erg"
+
+        shifter.press(ObcButton.CHANGE_MODE)
+        assert not engine.ride.erg_enabled
+        await _ride(engine, 2, 1_700_000_002)
+        assert trainer.mode == "resistance"
+
+        shifter.press(ObcButton.CHANGE_MODE)
+        assert engine.ride.erg_enabled
+        await _ride(engine, 2, 1_700_000_004)
+        assert trainer.mode == "erg"
+
+
+async def test_shifter_toggles_erg_in_a_free_ride(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, world):
+        shifter = fake.FakeShifter(world=world)
+        engine.devices.add(shifter, [Role.SHIFTER])
+        engine.ride.start(None)
+        await _ride(engine, 2, 1_700_000_000)
+        assert trainer.mode == "resistance"
+
+        shifter.press(ObcButton.CHANGE_MODE)
+        await _ride(engine, 2, 1_700_000_002)
+        assert engine.controller.mode == Mode.ERG
+        assert trainer.mode == "erg"
+
+        shifter.press(ObcButton.CHANGE_MODE)
+        await _ride(engine, 2, 1_700_000_004)
+        assert engine.controller.mode == Mode.RESISTANCE
+        assert trainer.mode == "resistance"
+
+
+async def test_failing_shifter_action_callback_does_not_crash():
+    shifter = fake.FakeShifter()
+
+    def broken(_action):
+        raise RuntimeError("boom")
+
+    shifter.subscribe_actions(broken)
+    shifter.press(ObcButton.PAUSE)  # logged, not raised
 
 
 @pytest.fixture

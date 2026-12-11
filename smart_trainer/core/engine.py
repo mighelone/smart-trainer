@@ -28,6 +28,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
+from smart_trainer.ble.device import ButtonAction
 from smart_trainer.config import Settings, sessions_dir
 from smart_trainer.core.calibration import CalibrationService
 from smart_trainer.core.control import SpiralGuard, TrainerController
@@ -122,15 +123,9 @@ class Engine:
         controller = TrainerController(
             settings.power_match, guard, _gearbox(settings) if settings.virtual_shifting else None
         )
-        devices = DeviceHub(
-            settings,
-            on_reading=selector.on_reading,
-            on_change=controller.configure,
-            on_shift=controller.shift,
-        )
 
-        # Sync and calibration need to know whether a ride is active, and the ride needs
-        # the calibration's blocker: the closure binds ``ride`` once it exists below.
+        # Sync, calibration and remote actions need ``ride`` once it is built below: the
+        # closures bind it after ``DeviceHub`` is constructed.
         def ride_active() -> bool:
             """Whether a ride is in progress.
 
@@ -138,6 +133,27 @@ class Engine:
                 bool: ``True`` while riding or finishing.
             """
             return ride.active
+
+        def on_action(action: ButtonAction) -> None:
+            """Apply a non-shift controller button action to the ride.
+
+            Args:
+                action (ButtonAction): The triggered button action.
+            """
+            handler = {
+                ButtonAction.TOGGLE_PAUSE: ride.toggle_pause,
+                ButtonAction.TOGGLE_ERG: ride.toggle_erg,
+            }.get(action)
+            if handler is not None:
+                handler()
+
+        devices = DeviceHub(
+            settings,
+            on_reading=selector.on_reading,
+            on_change=controller.configure,
+            on_shift=controller.shift,
+            on_action=on_action,
+        )
 
         sync = SyncService(settings, messages, connections or (lambda: []), ride_active)
         store = SessionStore(sessions or sessions_dir(), sync, messages)

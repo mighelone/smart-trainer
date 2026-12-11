@@ -324,6 +324,32 @@ async def test_ride_status_says_when_bikecontrol_has_no_controller(user: User, e
     assert NO_CONTROLLER not in ride_status(LiveRide.of(engine))
 
 
+async def test_ride_page_follows_bikecontrol_erg_and_pause_buttons(user: User, engine, pages):
+    from smart_trainer.core.workout import Step, Workout
+    from smart_trainer.obc.protocol import ObcButton
+
+    shifter = fake.FakeShifter()
+    engine.devices.add(shifter, [Role.SHIFTER])
+    engine.ride.start(Workout("T", [Step(600, 0.8)]))
+    await user.open("/")
+    await user.should_see("Pause", retries=20)
+    switch = user.find(kind=ui.switch, marker="erg").elements.pop()
+    assert switch.value is True
+
+    shifter.press(ObcButton.CHANGE_MODE)
+    assert engine.ride.erg_enabled is False
+    await user.should_see("15/38", retries=20)
+    assert switch.value is False
+
+    shifter.press(ObcButton.PAUSE)
+    await user.should_see("PAUSED", retries=20)
+    await user.should_see("Resume", retries=20)
+
+    shifter.press(ObcButton.PAUSE)
+    await user.should_not_see("PAUSED", retries=20)
+    await user.should_see("Pause", retries=20)
+
+
 async def test_ride_status_shows_erg_released(user: User, engine, pages, monkeypatch):
     from smart_trainer.core.workout import Step, Workout
 

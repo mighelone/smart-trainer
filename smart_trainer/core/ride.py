@@ -384,7 +384,9 @@ class Ride:
         return self.runner.target_w() if self.runner else None
 
     def toggle_pause(self) -> None:
-        """Toggle the manual pause."""
+        """Toggle the manual pause; does nothing when not riding."""
+        if self.state != RideState.RIDING:
+            return
         self.manual_pause = not self.manual_pause
 
     def skip_step(self) -> None:
@@ -416,3 +418,14 @@ class Ride:
         self.erg_enabled = enabled
         if not enabled and self.controller.mode == Mode.ERG:
             self.controller.set_mode(Mode.RESISTANCE)
+        elif enabled and (target := self.current_target()) is not None:
+            self.controller.set_target(Mode.ERG, target)
+
+    def toggle_erg(self) -> None:
+        """Toggle ERG mode on or off (workout ERG, or fixed ERG in a free ride)."""
+        if self.runner is not None:
+            self.set_erg(not self.erg_enabled)
+        elif self.controller.mode == Mode.ERG:
+            self.controller.set_mode(Mode.RESISTANCE)
+        else:
+            self.controller.set_mode(Mode.ERG)
