@@ -13,15 +13,28 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar
+from typing import ClassVar, TypeVar
 
 from smart_trainer.core.state import ConnState, Reading, Role
 
 log = logging.getLogger(__name__)
 
+T = TypeVar("T")
+
 ReadingCallback = Callable[[Reading], None]
 ShiftCallback = Callable[[int], None]
 """Called with the gears to shift: ``1`` one gear harder, ``-1`` one gear easier."""
+
+
+class ButtonAction(StrEnum):
+    """Non-shift actions a controller device can trigger."""
+
+    TOGGLE_PAUSE = "toggle_pause"
+    TOGGLE_ERG = "toggle_erg"
+
+
+ActionCallback = Callable[[ButtonAction], None]
+"""Called when a non-shift controller button is pressed."""
 
 
 class DriverId(StrEnum):
@@ -173,23 +186,26 @@ class ControllableTrainer(ABC):
 
 
 class Shifter:
-    """Mixin for devices with shift buttons: turns button states into shifts.
+    """Mixin for devices with controller buttons: turns button states into shifts and actions.
 
     A device calls :meth:`update_buttons` with every button state it receives. Only a
-    press shifts (a released button becoming pressed); a held button, which controllers
-    keep reporting, doesn't shift again. Buttons are whatever the device's protocol names
-    them; those missing from :attr:`SHIFT_STEPS` don't shift.
+    press fires (a released button becoming pressed); a held button, which controllers
+    keep reporting, doesn't fire again. Buttons are whatever the device's protocol names
+    them; those missing from :attr:`SHIFT_STEPS` and :attr:`BUTTON_ACTIONS` are ignored.
 
     Attributes:
         SHIFT_STEPS (Mapping[Hashable, int]): Steps each button shifts: harder (+) or easier.
+        BUTTON_ACTIONS (Mapping[Hashable, ButtonAction]): Action triggered by each button.
     """
 
     SHIFT_STEPS: ClassVar[Mapping[Hashable, int]] = {}
+    BUTTON_ACTIONS: ClassVar[Mapping[Hashable, ButtonAction]] = {}
 
     def __init__(self) -> None:
-        """Initialize with no button pressed and no subscriber."""
+        """Initialize with no button pressed and no subscribers."""
         self._pressed: frozenset[Hashable] = frozenset()
         self._shift_callbacks: list[ShiftCallback] = []
+        self._action_callbacks: list[ActionCallback] = []
 
     def subscribe_shifts(self, cb: ShiftCallback) -> None:
         """Register a callback to receive the shifts.
@@ -198,6 +214,14 @@ class Shifter:
             cb (ShiftCallback): Called with the gears to shift on every press.
         """
         self._shift_callbacks.append(cb)
+
+    def subscribe_actions(self, cb: ActionCallback) -> None:
+        """Register a callback to receive non-shift button actions.
+
+        Args:
+            cb (ActionCallback): Called with the action on every press.
+        """
+        self._action_callbacks.append(cb)
 
     @property
     def problem(self) -> str | None:
@@ -209,24 +233,36 @@ class Shifter:
         return None
 
     def release_all(self) -> None:
-        """Forget the buttons pressed, e.g. on a new connection, so the next press shifts."""
+        """Forget the buttons pressed, e.g. on a new connection, so the next press fires."""
         self._pressed = frozenset()
 
     def update_buttons(self, pressed: frozenset[Hashable]) -> None:
-        """Take the latest button state and shift for each newly pressed button.
+        """Take the latest button state and fire shifts/actions for newly pressed buttons.
 
         Args:
             pressed (frozenset[Hashable]): The buttons pressed now.
         """
         for button in pressed - self._pressed:
-            if button not in self.SHIFT_STEPS:
-                continue
-            for cb in self._shift_callbacks:
-                try:
-                    cb(self.SHIFT_STEPS[button])
-                except Exception:  # never let a consumer bug kill the BLE task
-                    log.exception("shift callback failed")
+            if button in self.SHIFT_STEPS:
+                self._dispatch(self._shift_callbacks, self.SHIFT_STEPS[button], "shift")
+            if button in self.BUTTON_ACTIONS:
+                self._dispatch(self._action_callbacks, self.BUTTON_ACTIONS[button], "action")
         self._pressed = pressed
+
+    @staticmethod
+    def _dispatch(callbacks: list[Callable[[T], None]], value: T, kind: str) -> None:
+        """Invoke every callback with ``value``, logging and swallowing any error.
+
+        Args:
+            callbacks (list[Callable[[T], None]]): Subscribers to notify.
+            value (T): Payload passed to each subscriber.
+            kind (str): Callback kind for error logging.
+        """
+        for cb in callbacks:
+            try:
+                cb(value)
+            except Exception:  # never let a consumer bug kill the BLE task
+                log.exception("%s callback failed", kind)
 
 
 class CalibrationKind(StrEnum):

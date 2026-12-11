@@ -11,6 +11,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 ## [Unreleased]
 
 ### Added
+- BikeControl (OpenBikeControl) buttons can now pause/resume the session (`Pause` toggles
+  pause/resume) and switch ERG mode on or off (`Change Mode`).
 - When a ride has both a pedal power meter and a trainer, the exported file keeps both. The
   power the ride used stays the main **Power**, and the other device is saved as **Power2**,
   which intervals.icu shows as a second power line. The ride's description says which is

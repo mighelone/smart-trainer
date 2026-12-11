@@ -145,7 +145,7 @@ class RidePage:
                 ).tooltip("Intensity +5%")
             self.erg = ui.switch(
                 "ERG", value=self.ride.erg_enabled, on_change=lambda ev: self.ride.set_erg(ev.value)
-            )
+            ).mark("erg")
             ui.space()
             self.btn_finish = ui.button("Finish", icon="stop", on_click=self.confirm_finish).props(
                 "color=negative outline padding='6px 20px'"
@@ -348,6 +348,8 @@ class RidePage:
         self.btn_skip.set_visibility(riding and workout)
         self.btn_pause.set_text("Resume" if self.ride.manual_pause else "Pause")
         self.erg.set_visibility(workout)
+        if self.erg.value != self.ride.erg_enabled:
+            self.erg.value = self.ride.erg_enabled
         self.intensity_box.set_visibility(workout)
 
     def _refresh_manual(self, manual: bool, snap: Snapshot) -> None:

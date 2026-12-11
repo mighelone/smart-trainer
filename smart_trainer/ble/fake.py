@@ -351,6 +351,7 @@ class FakeShifter(_FakeBase, Shifter):
     DRIVER = DriverId.FAKE_SHIFTER
     ROLES = frozenset({Role.SHIFTER})
     SHIFT_STEPS = OpenBikeControl.SHIFT_STEPS
+    BUTTON_ACTIONS = OpenBikeControl.BUTTON_ACTIONS
 
     def __init__(self, address: str = "fake-shifter", name: str = "Fake Shifter", world=None):
         """Initialize the fake shifter with no button pressed and a controller connected.

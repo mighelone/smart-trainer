@@ -10,7 +10,7 @@ from typing import Protocol
 from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo, AsyncZeroconf
 
-from smart_trainer.ble.device import Device, DriverId, Shifter, register
+from smart_trainer.ble.device import ButtonAction, Device, DriverId, Shifter, register
 from smart_trainer.core.state import ConnState, Role
 from smart_trainer.obc.protocol import (
     SERVICE_TYPE,
@@ -132,6 +132,10 @@ class OpenBikeControl(Device, Shifter):
     DRIVER = DriverId.OPEN_BIKE_CONTROL
     ROLES = frozenset({Role.SHIFTER})
     SHIFT_STEPS = {ObcButton.SHIFT_UP: 1, ObcButton.SHIFT_DOWN: -1}
+    BUTTON_ACTIONS = {
+        ObcButton.PAUSE: ButtonAction.TOGGLE_PAUSE,
+        ObcButton.CHANGE_MODE: ButtonAction.TOGGLE_ERG,
+    }
 
     def __init__(self, address: str, name: str = "", link: Link | None = None) -> None:
         """Initialize the device.
