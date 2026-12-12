@@ -21,6 +21,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
   it shows the resistance level (e.g. "Level 16/38") or, in slope mode with virtual shifting,
   the gear (e.g. "Gear 8/15"), next to the interval's progress bar.
 
+### Fixed
+- A quick tap on a BikeControl button could leave it stuck, so the next press did nothing, or
+  shift by itself.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added
