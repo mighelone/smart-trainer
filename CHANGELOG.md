@@ -23,6 +23,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
   the gear (e.g. "Gear 8/15"), next to the interval's progress bar.
 
 ### Fixed
+- A quick tap on a BikeControl button could leave it stuck, so the next press did nothing, or
+  shift by itself.
 - Switching ERG off returns to the mode you were in (slope or resistance), not always to
   resistance.
 - A workout always starts with ERG on, even if you switched it off in the previous one.

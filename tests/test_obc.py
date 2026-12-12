@@ -36,6 +36,22 @@ CHANGE_MODE_PRESSED, CHANGE_MODE_RELEASED = b"\x01\x38\x01", b"\x01\x38\x00"
         (b"\x02\x55\x01\x01\x02\x01", [DeviceStatus(85, True), ButtonState({2: 1})]),
         (b"\x01\x33\x01\x34\x00", [ButtonState({0x33: 1, 0x34: 0})]),
         (b"\x01\x38\x01", [ButtonState({0x38: 1})]),
+        # several messages in one read
+        (UP_PRESSED + UP_RELEASED, [ButtonState({1: 1}), ButtonState({1: 0})]),
+        (DOWN_PRESSED + DOWN_RELEASED, [ButtonState({2: 1}), ButtonState({2: 0})]),
+        (PAUSE_PRESSED + PAUSE_RELEASED, [ButtonState({0x33: 1}), ButtonState({0x33: 0})]),
+        ((UP_PRESSED + UP_RELEASED) * 2, [ButtonState({1: 1}), ButtonState({1: 0})] * 2),
+        (DOWN_PRESSED + UP_PRESSED, [ButtonState({2: 1}), ButtonState({1: 1})]),
+        (PAUSE_RELEASED + b"\x02\x55\x01", [ButtonState({0x33: 0}), DeviceStatus(85, True)]),
+        (
+            b"\x01\x01\x01\x30\x01" + b"\x01\x01\x00\x30\x00",
+            [ButtonState({1: 1, 0x30: 1}), ButtonState({1: 0, 0x30: 0})],
+        ),
+        # one message with many buttons stays one, though parts of it look like messages
+        (
+            b"\x01\x30\x01\x02\x01\x14\x01\x10\x01",
+            [ButtonState({0x30: 1, 2: 1, 0x14: 1, 0x10: 1})],
+        ),
         (b"\x03\x01\x00\x00", []),  # not a message a device sends
         (b"", []),
     ],
@@ -137,6 +153,13 @@ async def test_presses_shift_once_each(device, link, shifts):
     assert shifts == [1, -1, 1]
 
 
+async def test_taps_merged_into_one_read_each_shift_once(device, link, shifts):
+    """BikeControl writes the press and the release of a tap without a pause in between."""
+    await _receive(link, UP_PRESSED + UP_RELEASED, DOWN_PRESSED + DOWN_RELEASED)
+    await _receive(link, (UP_PRESSED + UP_RELEASED) * 2)
+    assert shifts == [1, -1, 1, 1]
+
+
 async def test_presses_trigger_pause_and_mode_actions_once_each(device, link):
     actions: list[ButtonAction] = []
     hub = DeviceHub(Settings(auto_upload=False), lambda reading: None, on_action=actions.append)
@@ -153,11 +176,15 @@ async def test_presses_trigger_pause_and_mode_actions_once_each(device, link):
             PAUSE_RELEASED,
             CHANGE_MODE_PRESSED,
             CHANGE_MODE_RELEASED,
+            PAUSE_PRESSED + PAUSE_RELEASED,  # a tap merged into one read
+            PAUSE_PRESSED + PAUSE_RELEASED,
         )
         assert actions == [
             ButtonAction.TOGGLE_PAUSE,
             ButtonAction.TOGGLE_PAUSE,
             ButtonAction.TOGGLE_ERG,
+            ButtonAction.TOGGLE_PAUSE,
+            ButtonAction.TOGGLE_PAUSE,
         ]
     finally:
         await hub.stop_all()
