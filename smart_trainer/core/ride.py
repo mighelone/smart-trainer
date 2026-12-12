@@ -25,6 +25,8 @@ AUTO_PAUSE_POWER = 25
 INTENSITY_RANGE = (0.5, 1.5)
 CUE_LEAD_S = 5.0  # a step change is announced this many seconds before it happens
 MAX_TICK_DT_S = 5.0  # a longer gap between ticks (stall, sleep, crash) counts as this much
+FREE_RIDE_ERG_MIN_W = 50  # W, the lowest target when ERG is turned on in a free ride
+FREE_RIDE_ERG_STEP_W = 5  # W, that target is rounded to this, the step of the ERG slider
 
 
 class RideState(StrEnum):
@@ -112,6 +114,7 @@ class Ride:
     _cued_step: int | None = field(default=None, init=False, repr=False)
     _last_step: int | None = field(default=None, init=False, repr=False)
     _completed_announced: bool = field(default=False, init=False, repr=False)
+    _last_snapshot: Snapshot = field(default_factory=Snapshot, init=False, repr=False)
 
     @property
     def active(self) -> bool:
@@ -212,6 +215,8 @@ class Ride:
         """
         self.state = RideState.RIDING
         self.manual_pause = False
+        self.erg_enabled = True  # the switch is only shown in a workout: don't inherit an "off"
+        self._last_snapshot = Snapshot()
         self._completed_announced = False
         self._cued_step = None
         self.cadence_check.reset()
@@ -241,6 +246,7 @@ class Ride:
             rec.close()
             self.recorder, self.runner = None, None
             self.interval = IntervalAverage()
+            self.manual_pause = False
             self.state = RideState.IDLE
             self.controller.set_mode(Mode.RESISTANCE)
 
@@ -270,6 +276,7 @@ class Ride:
         """
         if self.state != RideState.RIDING:
             return
+        self._last_snapshot = snap
         dt = self.tick_s if dt is None else dt
         pedaling = (snap.cadence or 0) >= AUTO_PAUSE_CADENCE or (
             snap.power or 0
@@ -412,20 +419,39 @@ class Ride:
     def set_erg(self, enabled: bool) -> None:
         """Enable or disable ERG mode for workout targets.
 
+        Disabling it returns to the mode used before ERG (resistance or slope).
+
         Args:
             enabled (bool): Whether workout targets should drive ERG mode.
         """
         self.erg_enabled = enabled
-        if not enabled and self.controller.mode == Mode.ERG:
-            self.controller.set_mode(Mode.RESISTANCE)
-        elif enabled and (target := self.current_target()) is not None:
+        if not enabled:
+            self.controller.leave_erg()
+        elif (target := self.current_target()) is not None:
             self.controller.set_target(Mode.ERG, target)
 
     def toggle_erg(self) -> None:
-        """Toggle ERG mode on or off (workout ERG, or fixed ERG in a free ride)."""
+        """Toggle ERG mode on or off; does nothing when not riding.
+
+        In a workout it switches the workout's ERG. In a free ride it holds the power the
+        rider is at: the last ERG target may come from a much harder workout.
+        """
+        if self.state != RideState.RIDING:
+            return
         if self.runner is not None:
             self.set_erg(not self.erg_enabled)
         elif self.controller.mode == Mode.ERG:
-            self.controller.set_mode(Mode.RESISTANCE)
+            self.controller.leave_erg()
         else:
-            self.controller.set_mode(Mode.ERG)
+            self.controller.set_target(Mode.ERG, self._current_power_target())
+
+    def _current_power_target(self) -> float:
+        """The rider's average power as an ERG target.
+
+        Returns:
+            float: Watts, rounded to :data:`FREE_RIDE_ERG_STEP_W` and at least
+            :data:`FREE_RIDE_ERG_MIN_W` (also without a power reading).
+        """
+        power = self._last_snapshot.power_avg or 0
+        rounded = round(power / FREE_RIDE_ERG_STEP_W) * FREE_RIDE_ERG_STEP_W
+        return max(FREE_RIDE_ERG_MIN_W, rounded)
