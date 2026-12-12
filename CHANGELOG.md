@@ -12,7 +12,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ### Added
 - BikeControl (OpenBikeControl) buttons can now pause/resume the session (`Pause` toggles
-  pause/resume) and switch ERG mode on or off (`Change Mode`).
+  pause/resume) and switch ERG mode on or off (`Change Mode`). In a free ride, switching ERG on
+  holds your current power.
 - When a ride has both a pedal power meter and a trainer, the exported file keeps both. The
   power the ride used stays the main **Power**, and the other device is saved as **Power2**,
   which intervals.icu shows as a second power line. The ride's description says which is
@@ -24,6 +25,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 ### Fixed
 - A quick tap on a BikeControl button could leave it stuck, so the next press did nothing, or
   shift by itself.
+- Switching ERG off returns to the mode you were in (slope or resistance), not always to
+  resistance.
+- A workout always starts with ERG on, even if you switched it off in the previous one.
+- "PAUSED" no longer stays on screen after you finish a paused ride.
 
 ## [0.8.0] - 2026-12-04
 
