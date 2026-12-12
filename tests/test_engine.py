@@ -9,11 +9,13 @@ from smart_trainer.core.control import SPIRAL_RELEASE_SLOPE, Mode, SpiralGuard
 from smart_trainer.core.devices import DeviceHub
 from smart_trainer.core.engine import Engine
 from smart_trainer.core.recorder import find_unfinished
-from smart_trainer.core.ride import MAX_TICK_DT_S, RideState
+from smart_trainer.core.ride import FREE_RIDE_ERG_MIN_W, MAX_TICK_DT_S, RideState
 from smart_trainer.core.shifting import NEUTRAL_GEAR
-from smart_trainer.core.state import Role
+from smart_trainer.core.state import Role, Snapshot
 from smart_trainer.core.workout import Step, Workout
 from smart_trainer.obc.protocol import ObcButton
+from smart_trainer.ui.context import LiveRide
+from smart_trainer.ui.pages.live import ride_status
 
 
 @asynccontextmanager
@@ -34,6 +36,13 @@ async def _ride(engine, seconds, t0):
     for second in range(seconds):
         await asyncio.sleep(0.02)  # let fake devices react
         await engine.tick(now_wall=t0 + second, now_mono=t0 + second)  # simulated 1 s ticks
+
+
+async def _finish_and_delete(engine, sessions):
+    """Finish the ride and delete it: files are named by the second, so the next would clash."""
+    await engine.ride.finish()
+    for path in sessions.iterdir():
+        path.unlink()
 
 
 async def test_erg_workout_with_pedal_power_matching(tmp_path):
@@ -411,6 +420,78 @@ async def test_shifter_toggles_erg_in_a_free_ride(tmp_path):
         await _ride(engine, 2, 1_700_000_004)
         assert engine.controller.mode == Mode.RESISTANCE
         assert trainer.mode == "resistance"
+
+
+async def test_change_mode_does_nothing_without_a_ride(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, world):
+        shifter = fake.FakeShifter(world=world)
+        engine.devices.add(shifter, [Role.SHIFTER])
+        engine.ride.select(Workout("T", [Step(600, 0.8)]))
+        shifter.press(ObcButton.CHANGE_MODE)
+        await _ride(engine, 1, 1_700_000_000)
+        assert engine.controller.mode == Mode.RESISTANCE
+        assert trainer.mode == "resistance"
+
+
+@pytest.mark.parametrize(
+    ("power", "target"),
+    [(183.0, 185), (None, FREE_RIDE_ERG_MIN_W), (0.0, FREE_RIDE_ERG_MIN_W)],
+)
+async def test_free_ride_erg_holds_the_current_power(tmp_path, power, target):
+    async with _engine(tmp_path) as (engine, _, _):
+        engine.controller.set_target(Mode.ERG, 320)  # left by an earlier workout
+        engine.ride.start(None)
+        engine.ride.tick(Snapshot(power=power, power_avg=power, cadence=90), 1_700_000_000)
+        engine.ride.toggle_erg()
+        assert engine.controller.mode == Mode.ERG
+        assert engine.controller.erg_target == target
+
+
+async def test_free_ride_erg_ignores_the_power_of_the_previous_ride(tmp_path):
+    async with _engine(tmp_path) as (engine, _, _):
+        engine.ride.start(None)
+        engine.ride.tick(Snapshot(power=300, power_avg=300, cadence=90), 1_700_000_000)
+        await _finish_and_delete(engine, tmp_path)
+        engine.ride.start(None)
+        engine.ride.toggle_erg()  # before the first tick of the new ride
+        assert engine.controller.erg_target == FREE_RIDE_ERG_MIN_W
+
+
+@pytest.mark.parametrize("workout", [None, Workout("T", [Step(600, 0.8)])])
+async def test_turning_erg_off_returns_to_the_slope(tmp_path, workout):
+    async with _engine(tmp_path) as (engine, _, _):
+        ride, controller = engine.ride, engine.controller
+        ride.start(workout)
+        if workout:
+            ride.toggle_erg()  # off: the rider controls the trainer
+        controller.set_target(Mode.SLOPE, 4.0)
+        ride.toggle_erg()
+        assert controller.mode == Mode.ERG
+        ride.toggle_erg()
+        assert controller.mode == Mode.SLOPE
+        assert controller.slope_pct == 4.0
+
+
+async def test_every_ride_starts_with_erg_on(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, _):
+        workout = Workout("T", [Step(600, 0.8)])
+        engine.ride.start(workout)
+        engine.ride.skip_step()  # to the end of the workout
+        engine.ride.toggle_erg()
+        await _finish_and_delete(engine, tmp_path)
+        engine.ride.start(workout)
+        await _ride(engine, 2, 1_700_000_000)
+        assert engine.ride.erg_enabled
+        assert trainer.mode == "erg"
+
+
+async def test_finishing_a_paused_ride_clears_the_pause(tmp_path):
+    async with _engine(tmp_path) as (engine, _, _):
+        engine.ride.start(None)
+        engine.ride.toggle_pause()
+        await engine.ride.finish()
+        assert not engine.ride.manual_pause
+        assert "PAUSED" not in ride_status(LiveRide.of(engine))
 
 
 async def test_failing_shifter_action_callback_does_not_crash():

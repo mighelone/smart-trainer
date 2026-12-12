@@ -243,6 +243,7 @@ class TrainerController:
                 turns virtual shifting off.
         """
         self.mode = Mode.RESISTANCE
+        self._mode_before_erg = Mode.RESISTANCE  # where leave_erg goes back to
         self.erg_target = 150.0
         self.resistance_pct = 7.5  # %, level 15: an easy start, a few shifts from a Z2 ride
         self.slope_pct = 0.0
@@ -272,10 +273,17 @@ class TrainerController:
             mode (Mode): The new control mode.
         """
         if mode != self.mode:
+            if mode == Mode.ERG:
+                self._mode_before_erg = self.mode
             self.mode = mode
             self.matcher.reset()
             if self.guard:
                 self.guard.reset()
+
+    def leave_erg(self) -> None:
+        """Go back to the mode used before ERG, with its target; does nothing in other modes."""
+        if self.mode == Mode.ERG:
+            self.set_mode(self._mode_before_erg)
 
     def set_spiral_guard(self, guard: SpiralGuard | None) -> None:
         """Replace the spiral guard; a release in progress ends with the old guard.
