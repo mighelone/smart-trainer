@@ -10,6 +10,8 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 - BikeControl (OpenBikeControl) buttons can now pause/resume the session (`Pause` toggles
   pause/resume) and switch ERG mode on or off (`Change Mode`). In a free ride, switching ERG on
@@ -249,7 +251,7 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 - Mac app (Apple Silicon) as a DMG, built and attached to GitHub Releases by the release workflow.
 - Installation guide ([INSTALL.md](INSTALL.md)).
 
-[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.9.0...HEAD
 [0.1.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.1.0
 [0.2.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.2.0
 [0.3.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.3.0
@@ -258,3 +260,5 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 [0.5.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.5.0
 [0.6.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.6.0
 [0.7.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.7.0
+[0.8.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.8.0
+[0.9.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.9.0
