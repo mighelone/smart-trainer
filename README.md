@@ -20,9 +20,10 @@ for how to open it, Bluetooth permission, updating, uninstalling and troubleshoo
 
 ### Releasing
 `develop` is the default branch, where work in progress lands; `main` holds only released
-versions. Feature branches open PRs into `develop`, each adding a new version heading
-`## [X.Y.Z] - YYYY-MM-DD` to [CHANGELOG.md](CHANGELOG.md), where the version comes from. Merging
-`develop` into `main` releases it: `.github/workflows/release.yml` builds the Apple Silicon DMG,
+versions. Feature branches open PRs into `develop`. The top version heading
+`## [X.Y.Z] - YYYY-MM-DD` in [CHANGELOG.md](CHANGELOG.md), where the version comes from, is the
+next release: the first PR after a release adds it, and later PRs add their entries under it.
+Merging `develop` into `main` releases it: `.github/workflows/release.yml` builds the Apple Silicon DMG,
 tags the merge commit `vX.Y.Z` (a `X.Y.ZrcN` version is a pre-release) and attaches the DMG to
 the GitHub Release. `.github/workflows/version.yml` fails a PR into `main` unless its version is
 higher than `main`'s and it comes from `develop` or a `hotfix/*` branch.

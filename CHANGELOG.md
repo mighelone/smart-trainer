@@ -5,8 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 [Semantic Versioning](https://semver.org/).
 
 **The package version comes from this file:** it is the first `## [X.Y.Z]` heading below
-(`[Unreleased]` is skipped). Every PR into `develop` adds a new version heading; merging `develop`
-into `main` releases it. See [Releasing](README.md#releasing).
+(`[Unreleased]` is skipped). On `develop` that heading is the next release: the first PR after a
+release adds it and later PRs add their entries under it; merging `develop` into `main` releases
+it. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
