@@ -146,7 +146,7 @@ class SettingsPage:
         ui.label("Ride").classes("section-title")
         with ui.row().classes("items-center gap-2"):
             self.cues = ui.switch(
-                "Beep and show the next interval 5 s before it starts",
+                "Beep and show the next interval 5 s before it starts, beep once when it starts",
                 value=self.st.interval_cues,
                 on_change=self.toggle_cues,
             ).mark("interval-cues")

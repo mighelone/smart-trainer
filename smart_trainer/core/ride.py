@@ -86,6 +86,9 @@ class Ride:
         seconds (float): Recorded seconds, excluding pauses.
         history (History): Points for the live chart.
         cue (StepCue | None): The latest step change announcement, if any.
+        steps_started (int): How many times the workout has moved to a new step during
+            the ride (a skip too; not the first step at start or on resume), so a viewer
+            can tell when the next one begins.
         cadence_check (CadenceCheck): Alert when the rider is off the step's cadence target.
         interval (IntervalAverage): Average power of the current workout interval.
     """
@@ -105,6 +108,7 @@ class Ride:
     seconds: float = field(default=0.0, init=False)
     history: History = field(default_factory=History, init=False, repr=False)
     cue: StepCue | None = field(default=None, init=False)
+    steps_started: int = field(default=0, init=False)
     cadence_check: CadenceCheck = field(default_factory=CadenceCheck, init=False, repr=False)
     interval: IntervalAverage = field(default=IntervalAverage(), init=False, repr=False)
     _cued_step: int | None = field(default=None, init=False, repr=False)
@@ -304,7 +308,7 @@ class Ride:
         self.history.add(HistoryPoint(elapsed, snap.power_mean, snap.hr, snap.cadence, target))
 
     def _advance_workout(self, paused: bool, dt: float) -> float | None:
-        """Advance the workout, starting a lap on each new step.
+        """Advance the workout; each new step starts a lap and counts in :attr:`steps_started`.
 
         Args:
             paused (bool): Whether the ride is paused (the workout clock stops).
@@ -319,8 +323,10 @@ class Ride:
         self.runner.advance(dt)
         target = self.runner.target_w()
         idx = self.runner.step_index()
-        if self._last_step is not None and idx != self._last_step and self.recorder:
-            self.recorder.new_lap()
+        if self._last_step is not None and idx != self._last_step:
+            self.steps_started += 1
+            if self.recorder:
+                self.recorder.new_lap()
         self._last_step = idx
         self._announce_step_change(paused)
         return target
