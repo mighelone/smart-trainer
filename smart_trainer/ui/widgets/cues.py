@@ -1,4 +1,4 @@
-"""Interval cues: a beep and a toast shortly before each step change."""
+"""Interval cues: beeps and a toast shortly before each step change, a beep when it happens."""
 
 from __future__ import annotations
 
@@ -43,15 +43,19 @@ window.smartTrainerBeep ??= (() => {
 
 
 class CuePlayer:
-    """Plays a beep and shows the next step when the ride announces a step change.
+    """Plays the ride's step-change cues in one page.
 
-    Create it while building a page: cues raised before the page opened aren't played.
+    Before a step change: beeps and a toast with the next step. When the next step starts:
+    one beep. Create it while building a page: cues raised before the page opened aren't
+    played.
 
     Attributes:
-        BEEPS (int): Beeps per cue.
+        BEEPS (int): Beeps of the cue before a step change.
+        START_BEEPS (int): Beeps when the next step starts.
     """
 
     BEEPS = 2
+    START_BEEPS = 1
 
     def __init__(self, ride: Ride, enabled: Callable[[], bool]) -> None:
         """Install the beep in the page and remember the cues already raised.
@@ -65,6 +69,7 @@ class CuePlayer:
         self.enabled = enabled
         self.client = ui.context.client
         self.seen = ride.cue.seq if ride.cue else 0
+        self.seen_starts = ride.steps_started
         self.install()
 
     @staticmethod
@@ -73,16 +78,24 @@ class CuePlayer:
         ui.add_head_html(f"<script>{BEEP_JS}</script>")
 
     def check(self) -> None:
-        """Play the latest cue if it's new (and cues are on)."""
+        """Play what is new since the last check (when cues are on).
+
+        A step shorter than the cue lead is announced as it starts: then only the cue is
+        played, as two sounds at once would blur into one.
+        """
         cue, runner = self.ride.cue, self.ride.runner
-        if cue is None or cue.seq <= self.seen:
-            return
-        self.seen = cue.seq
+        new_cue = cue is not None and cue.seq > self.seen
+        new_start = self.ride.steps_started > self.seen_starts
+        self.seen = cue.seq if cue is not None else self.seen
+        self.seen_starts = self.ride.steps_started
         if not self.enabled() or runner is None:
             return
-        self.beep(self.client, self.BEEPS)
-        text = next_step_text(cue.next_step, runner.ftp, runner.intensity)
-        ui.notify(f"In {cue.in_s:.0f} s · {text}", position="top", timeout=cue.in_s * 1000)
+        if cue is not None and new_cue:
+            self.beep(self.client, self.BEEPS)
+            text = next_step_text(cue.next_step, runner.ftp, runner.intensity)
+            ui.notify(f"In {cue.in_s:.0f} s · {text}", position="top", timeout=cue.in_s * 1000)
+        elif new_start:
+            self.beep(self.client, self.START_BEEPS)
 
     @staticmethod
     def beep(client: Client, count: int = 2) -> None:

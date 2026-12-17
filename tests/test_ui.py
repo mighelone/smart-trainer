@@ -263,6 +263,52 @@ async def test_opening_a_page_does_not_replay_an_old_cue(user: User, engine, pag
     assert not [s for s in scripts if "smartTrainerBeep" in s]
 
 
+async def _wait_for_step_start(engine) -> None:
+    """Wait for the next tick to move to the skipped-to step, then for a page refresh."""
+    for _ in range(40):
+        await asyncio.sleep(0.1)
+        if engine.ride.steps_started:
+            break
+    assert engine.ride.steps_started == 1
+    await asyncio.sleep(0.6)  # the page refreshes twice a second
+
+
+@pytest.mark.parametrize(
+    ("steps", "enabled", "expected"),
+    [
+        ([30, 30], True, ["window.smartTrainerBeep?.(1)"]),  # one beep as the step starts
+        ([30, 30], False, []),
+        # a 3 s step is warned as it starts: the warning only, not both at once
+        ([30, 3, 30], True, ["window.smartTrainerBeep?.(2)"]),
+    ],
+)
+async def test_a_new_step_starts_with_one_beep(
+    user: User, engine, pages, monkeypatch, steps, enabled, expected
+):
+    from smart_trainer.core.workout import Step, Workout
+
+    engine.settings.interval_cues = enabled
+    engine.ride.select(Workout("Starts", [Step(seconds, 0.75) for seconds in steps]))
+    await user.open("/")
+    scripts = _record_scripts(user, monkeypatch)
+    user.find("Start").click()
+    engine.ride.skip_step()
+    await _wait_for_step_start(engine)
+    assert [s for s in scripts if "smartTrainerBeep" in s] == expected
+
+
+async def test_opening_a_page_does_not_replay_a_step_start(user: User, engine, pages, monkeypatch):
+    from smart_trainer.core.workout import Step, Workout
+
+    engine.ride.start(Workout("Starts", [Step(30, 0.75), Step(30, 1.0)]))
+    engine.ride.skip_step()
+    await _wait_for_step_start(engine)
+    await user.open("/mini")
+    scripts = _record_scripts(user, monkeypatch)
+    await asyncio.sleep(1.0)
+    assert not [s for s in scripts if "smartTrainerBeep" in s]
+
+
 async def test_settings_switch_turns_cues_off(user: User, engine, pages):
     engine.settings.interval_cues = True
     await user.open("/settings")

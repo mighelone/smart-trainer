@@ -10,6 +10,10 @@ push a matching tag `vX.Y.Z`. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+### Added
+- During a workout, a single beep marks the moment the next interval starts, after the two
+  beeps 5 s before it. It follows the same **Settings → Ride** switch as the other cues.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added
