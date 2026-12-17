@@ -131,3 +131,36 @@ def test_beep_script_in_javascript():
     assert result["peak"] == 0.8  # loud enough to hear over a video
     [(a0, a1), (b0, b1)] = result["made"]  # two 0.2 s beeps, 0.3 s apart
     assert b0 - a0 == pytest.approx(0.3) and a1 - a0 == pytest.approx(0.21)
+
+
+# ------------------------------------------------------------------ step starts
+def _start_times(ride, ticks: int) -> list[float]:
+    """Ride ``ticks`` seconds; return the workout elapsed time at each new step start."""
+    out, seen = [], ride.steps_started
+    for tick in range(ticks):
+        ride.tick(RIDING, T0 + tick)
+        if ride.steps_started != seen:
+            seen = ride.steps_started
+            out.append(ride.runner.elapsed)
+    return out
+
+
+def test_each_step_change_counts_once_not_the_start_nor_the_end(ride):
+    ride.start(THREE_STEPS)
+    assert _start_times(ride, 70) == [20, 40]  # the workout ends at 60: no step follows
+
+
+def test_a_skipped_step_counts_as_a_start(ride):
+    ride.start(THREE_STEPS)
+    _start_times(ride, 3)
+    ride.skip_step()
+    assert _start_times(ride, 1) == [21]  # straight into step 1, then one tick
+
+
+def test_no_step_starts_while_paused(ride):
+    ride.start(THREE_STEPS)
+    _start_times(ride, 19)
+    ride.toggle_pause()
+    assert _start_times(ride, 5) == []
+    ride.toggle_pause()
+    assert _start_times(ride, 1) == [20]
