@@ -155,11 +155,17 @@ NiceGUI:
 
 ## Workflow
 
-- One GitHub issue → one branch from an up-to-date `main` → one **draft PR** (`Closes #N`).
-  Wait for review and merge before starting the next one.
+- One GitHub issue → one branch from an up-to-date `develop` → one **draft PR** into `develop`
+  (`Closes #N`). Wait for review and merge before starting the next one.
+- Every PR into `develop` releases a new version: it adds a `## [X.Y.Z] - YYYY-MM-DD` heading to
+  `CHANGELOG.md` above the previous one (minor for features, patch for fixes and refactors).
+- `develop` is merged into `main` with a PR; the merge releases that version automatically (DMG,
+  tag `vX.Y.Z`, GitHub Release). The required `version-bump` check fails a PR into `main` that
+  doesn't raise the version or comes from a branch other than `develop` or `hotfix/*`. After a
+  hotfix, merge `main` back into `develop`.
 - Plan before non-trivial changes (the `plan-first` skill): goal, files, approach, risks, tests;
   get approval, then implement.
-- Every user-visible change gets an entry in `CHANGELOG.md` under `[Unreleased]`.
+- Every user-visible change gets an entry in `CHANGELOG.md` under its PR's version heading.
 - Before pushing: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`,
   `uv run pyrefly check` (pre-commit runs ruff and pyrefly too).
 - Never commit `.claude/settings.json` or `.claude/skills/`.
@@ -167,7 +173,7 @@ NiceGUI:
   ("Record the mean power of each second"); a body says why when it isn't obvious.
 - Keep PRs reviewable: one concern each, ideally under ~400 changed lines excluding tests. Split
   anything bigger before opening it.
-- Refactor PRs don't change behaviour: no CHANGELOG entry unless users notice, existing tests pass
+- Refactor PRs don't change behaviour: only the version heading in CHANGELOG, existing tests pass
   unchanged (apart from moved imports), and new tests pin the behaviour before code moves.
 
 ## Commands
