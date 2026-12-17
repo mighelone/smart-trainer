@@ -157,8 +157,10 @@ NiceGUI:
 
 - One GitHub issue → one branch from an up-to-date `develop` → one **draft PR** into `develop`
   (`Closes #N`). Wait for review and merge before starting the next one.
-- Every PR into `develop` releases a new version: it adds a `## [X.Y.Z] - YYYY-MM-DD` heading to
-  `CHANGELOG.md` above the previous one (minor for features, patch for fixes and refactors).
+- The top `## [X.Y.Z] - YYYY-MM-DD` heading in `CHANGELOG.md` on `develop` is the next release.
+  The first PR after a release adds it, above `main`'s version (minor for features, patch for
+  fixes and refactors); later PRs add their entries under it, raising it from patch to minor
+  when they bring a feature.
 - PRs into `develop` are squashed. `develop` is merged into `main` with a PR and a merge commit
   (the rulesets allow nothing else), so `develop` stays an ancestor of `main`; the merge releases
   that version automatically (DMG, tag `vX.Y.Z`, GitHub Release). The required `version-bump`

@@ -53,13 +53,14 @@ If you clicked *Don't Allow*, or devices never show up, turn it on in
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
-2. Install Smart Trainer:
+2. Install Smart Trainer (`@main` is the latest release; without it you would get the work in
+   progress on the default branch, `develop`):
    ```bash
-   uv tool install git+https://github.com/mighelone/smart-trainer
+   uv tool install git+https://github.com/mighelone/smart-trainer@main
    ```
    Or, to also be able to open it in its own window:
    ```bash
-   uv tool install 'smart-trainer[app] @ git+https://github.com/mighelone/smart-trainer'
+   uv tool install 'smart-trainer[app] @ git+https://github.com/mighelone/smart-trainer@main'
    ```
 3. Run it:
    ```bash
