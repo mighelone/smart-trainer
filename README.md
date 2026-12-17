@@ -19,11 +19,14 @@ The Mac app isn't notarized by Apple, so macOS blocks its first launch. See **[I
 for how to open it, Bluetooth permission, updating, uninstalling and troubleshooting.
 
 ### Releasing
-The version comes from [CHANGELOG.md](CHANGELOG.md): rename `## [Unreleased]` to
-`## [X.Y.Z] - YYYY-MM-DD`, commit, then push a matching tag `vX.Y.Z` (`vX.Y.Zrc1` for a
-pre-release). The release build fails if the tag doesn't match the changelog version. `.github/workflows/release.yml` builds the Apple Silicon DMG and attaches it to
-the GitHub Release. **Actions → Release → Run workflow** builds it as a downloadable run artifact
-without releasing. To build locally: `packaging/build_macos.sh`. The app icon is drawn in
+Feature branches open PRs into `develop`, each adding a new version heading
+`## [X.Y.Z] - YYYY-MM-DD` to [CHANGELOG.md](CHANGELOG.md), where the version comes from. Merging
+`develop` into `main` releases it: `.github/workflows/release.yml` builds the Apple Silicon DMG,
+tags the merge commit `vX.Y.Z` (a `X.Y.ZrcN` version is a pre-release) and attaches the DMG to
+the GitHub Release. `.github/workflows/version.yml` fails a PR into `main` unless its version is
+higher than `main`'s and it comes from `develop` or a `hotfix/*` branch.
+**Actions → Release → Run workflow** builds the DMG as a downloadable run artifact without
+releasing. To build locally: `packaging/build_macos.sh`. The app icon is drawn in
 `packaging/icon.svg`; the build turns it into `icon.icns` (`packaging/build_icon.sh`).
 
 Signing and notarization are optional and run only when the repository secrets `MACOS_CERT_P12`,

@@ -1,15 +1,40 @@
 name: Release
 
-# Push a tag `vX.Y.Z` (or `vX.Y.Zrc1` for a pre-release) to build the macOS DMGs and
-# attach them to a GitHub Release. "Run workflow" in the Actions tab builds them as
-# downloadable run artifacts only, without creating a release.
+# A merge into main releases the CHANGELOG.md version: it builds the macOS DMG, tags the
+# merge commit `vX.Y.Z` (a version with `rc` is a pre-release) and attaches the DMG to a
+# GitHub Release. version.yml makes sure every PR into main raises that version.
+# "Run workflow" in the Actions tab builds the DMG as a downloadable run artifact only,
+# without creating a release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # A push to main that keeps the version (e.g. re-running after a release) builds
+      # nothing: the tag already exists.
+      - id: version
+        run: |
+          tag="v$(uv run --no-project python packaging/version.py)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag is already released"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
   macos-app:
+    needs: version
+    if: github.event_name == 'workflow_dispatch' || needs.version.outputs.new == 'true'
     runs-on: macos-15  # Apple Silicon (arm64) only
     env:
       # Optional signing/notarization; without these secrets the app is ad-hoc signed.
@@ -19,10 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-
-      - name: Check the tag matches the CHANGELOG.md version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: uv run --no-project python packaging/version.py --check "$GITHUB_REF_NAME"
 
       - name: Import signing certificate
         if: env.HAS_CERT == 'true'
@@ -59,8 +80,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: macos-app
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, macos-app]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,8 +90,12 @@ jobs:
         with:
           name: dmg
           path: dist
+      # Creates the tag on the merge commit. A tag pushed with GITHUB_TOKEN starts no other
+      # workflow, which is why the build and the release run here, on the push to main.
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: dist/*.dmg
-          prerelease: ${{ contains(github.ref_name, 'rc') }}
+          prerelease: ${{ contains(needs.version.outputs.tag, 'rc') }}
           generate_release_notes: true
