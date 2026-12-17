@@ -4,12 +4,10 @@ All notable changes to Smart Trainer are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-**The package version comes from this file:** it is the first `## [X.Y.Z]` heading below
-(`[Unreleased]` is skipped). On `develop` that heading is the next release: the first PR after a
-release adds it and later PRs add their entries under it; merging `develop` into `main` releases
-it. See [Releasing](README.md#releasing).
-
-## [Unreleased]
+**The package version comes from this file:** it is the first `## [X.Y.Z]` heading below. On
+`develop` that heading is the next release: the first PR after a release adds it and later PRs
+add their entries under it; merging `develop` into `main` releases it. See
+[Releasing](README.md#releasing).
 
 ## [0.10.1] - 2026-12-17
 
@@ -273,7 +271,6 @@ it. See [Releasing](README.md#releasing).
 - Mac app (Apple Silicon) as a DMG, built and attached to GitHub Releases by the release workflow.
 - Installation guide ([INSTALL.md](INSTALL.md)).
 
-[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.10.1...HEAD
 [0.1.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.1.0
 [0.2.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.2.0
 [0.3.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.3.0
