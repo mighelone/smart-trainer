@@ -25,6 +25,8 @@ Feature branches open PRs into `develop`, each adding a new version heading
 tags the merge commit `vX.Y.Z` (a `X.Y.ZrcN` version is a pre-release) and attaches the DMG to
 the GitHub Release. `.github/workflows/version.yml` fails a PR into `main` unless its version is
 higher than `main`'s and it comes from `develop` or a `hotfix/*` branch.
+PRs into `develop` are squashed; `develop` goes into `main` with a merge commit, so `develop`
+stays an ancestor of `main`. After a hotfix, merge `main` back into `develop` with a merge commit.
 **Actions → Release → Run workflow** builds the DMG as a downloadable run artifact without
 releasing. To build locally: `packaging/build_macos.sh`. The app icon is drawn in
 `packaging/icon.svg`; the build turns it into `icon.icns` (`packaging/build_icon.sh`).
