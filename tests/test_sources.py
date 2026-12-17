@@ -71,19 +71,14 @@ def test_trainer_as_power_source_has_no_pedal_values():
     assert snap.pedal_power is None and snap.pedal_avg is None
 
 
-def test_hub_publishes_and_persists_assignment():
+def test_hub_derives_and_persists_assignment():
     config = FakeConfig({"trainer": TRAINER})
-    seen: list[Assignment] = []
-    hub = DeviceHub(
-        config,
-        on_reading=lambda r: None,
-        on_change=lambda assignment, trainer: seen.append(assignment),
-    )
-    assert seen == [hub.assignment] and hub.assignment.trainer_id == TRAINER
+    hub = DeviceHub(config, on_reading=lambda r: None)
+    assert hub.assignment.trainer_id == TRAINER
     hub.assign(PEDALS, [Role.POWER])
-    assert seen[-1].power_id == PEDALS and seen[-1].has_pedals
+    assert hub.assignment.power_id == PEDALS and hub.assignment.has_pedals
     hub.set_power_source("trainer")
-    assert seen[-1].power_id == TRAINER and not seen[-1].has_pedals
+    assert hub.assignment.power_id == TRAINER and not hub.assignment.has_pedals
     assert config.role_assignment == {"trainer": TRAINER, "power": PEDALS}
     assert config.power_source == "trainer" and config.saves == 2
 

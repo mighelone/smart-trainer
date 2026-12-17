@@ -159,10 +159,11 @@ NiceGUI:
   (`Closes #N`). Wait for review and merge before starting the next one.
 - Every PR into `develop` releases a new version: it adds a `## [X.Y.Z] - YYYY-MM-DD` heading to
   `CHANGELOG.md` above the previous one (minor for features, patch for fixes and refactors).
-- `develop` is merged into `main` with a PR; the merge releases that version automatically (DMG,
-  tag `vX.Y.Z`, GitHub Release). The required `version-bump` check fails a PR into `main` that
-  doesn't raise the version or comes from a branch other than `develop` or `hotfix/*`. After a
-  hotfix, merge `main` back into `develop`.
+- PRs into `develop` are squashed. `develop` is merged into `main` with a PR and a merge commit
+  (the rulesets allow nothing else), so `develop` stays an ancestor of `main`; the merge releases
+  that version automatically (DMG, tag `vX.Y.Z`, GitHub Release). The required `version-bump`
+  check fails a PR into `main` that doesn't raise the version or comes from a branch other than
+  `develop` or `hotfix/*`. After a hotfix, merge `main` back into `develop` with a merge commit.
 - Plan before non-trivial changes (the `plan-first` skill): goal, files, approach, risks, tests;
   get approval, then implement.
 - Every user-visible change gets an entry in `CHANGELOG.md` under its PR's version heading.

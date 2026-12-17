@@ -7,10 +7,10 @@ import logging
 import time
 from enum import StrEnum
 
-from smart_trainer.ble.device import ControllableTrainer, Device
+from smart_trainer.ble.device import ControllableTrainer
 from smart_trainer.config import PowerMatch
 from smart_trainer.core.shifting import GEAR_COUNT, VirtualGearbox
-from smart_trainer.core.state import Assignment, Snapshot
+from smart_trainer.core.state import Snapshot
 
 log = logging.getLogger(__name__)
 
@@ -215,14 +215,12 @@ class TrainerController:
         erg_target (float): ERG target power in watts.
         resistance_pct (float): Resistance level in percent.
         slope_pct (float): Simulated grade in percent.
-        use_pedals (bool): Whether to match pedal power in ERG mode.
         matcher (PowerMatcher): Pedal power matcher.
         guard (SpiralGuard | None): Lets go of the ERG target when the cadence collapses;
             ``None`` when the spiral guard is off.
         gearbox (VirtualGearbox | None): Virtual gears applied in slope mode; ``None`` when
             virtual shifting is off.
         last_command (tuple[Mode, float] | None): Last command sent to the trainer.
-        trainer (ControllableTrainer | None): Trainer being controlled.
     """
 
     RESEND_S = 10.0
@@ -247,24 +245,13 @@ class TrainerController:
         self.erg_target = 150.0
         self.resistance_pct = 7.5  # %, level 15: an easy start, a few shifts from a Z2 ride
         self.slope_pct = 0.0
-        self.use_pedals = True
         self.matcher = PowerMatcher(cfg)
         self.guard = guard
         self.gearbox = gearbox
         self.last_command: tuple[Mode, float] | None = None
         self._last_sent_at = 0.0
-        self.trainer: ControllableTrainer | None = None
-
-    def configure(self, assignment: Assignment, trainer: Device | None) -> None:
-        """Adopt a new role assignment (e.g. after pairing or a power-source change).
-
-        Args:
-            assignment (Assignment): The resolved role assignment.
-            trainer (Device | None): The trainer device, if one is assigned.
-        """
-        self.trainer = trainer if isinstance(trainer, ControllableTrainer) else None
-        self.use_pedals = assignment.has_pedals
-        self.force_resend()
+        # identity of the trainer last sent to: a different one gets the command at once
+        self._sent_to: ControllableTrainer | None = None
 
     def set_mode(self, mode: Mode) -> None:
         """Change the control mode, resetting the power matcher on change.
@@ -424,7 +411,8 @@ class TrainerController:
             if self._released(snapshot, now):
                 return Mode.SLOPE, SPIRAL_RELEASE_SLOPE
             target = self.erg_target
-            if self.use_pedals and snapshot.pedal_power is not None:
+            # the selector fills pedal_power only while the pedals are the power source
+            if snapshot.pedal_power is not None:
                 return Mode.ERG, self.matcher.command(target, snapshot, now)
             return Mode.ERG, target
         if self.mode == Mode.RESISTANCE:
@@ -454,22 +442,28 @@ class TrainerController:
         return released
 
     async def apply(
-        self, snapshot: Snapshot, connected: bool, now: float | None = None
+        self, snapshot: Snapshot, trainer: ControllableTrainer | None, now: float | None = None
     ) -> tuple[Mode, float] | None:
         """Send the current command to the trainer if it changed or is due a resend.
 
+        A trainer that comes back after a disconnect, or replaces another one, gets the
+        command at once.
+
         Args:
             snapshot (Snapshot): Current effective metrics.
-            connected (bool): Whether the trainer is currently connected.
+            trainer (ControllableTrainer | None): The connected trainer, or ``None`` if
+                there is none to control now.
             now (float | None): Current monotonic time; defaults to ``time.monotonic()``.
 
         Returns:
             tuple[Mode, float] | None: The command sent, or ``None`` if nothing
             was sent or sending failed.
         """
-        if self.trainer is None or not connected:
+        if trainer is None:
             self.last_command = None  # resend everything after reconnect
             return None
+        if trainer is not self._sent_to:
+            self.last_command = None
         now = now if now is not None else time.monotonic()
         mode, value = self.compute(snapshot, now)
         rounded = round(value) if mode == Mode.ERG else round(value, 1)
@@ -482,15 +476,16 @@ class TrainerController:
             return None
         try:
             if mode == Mode.ERG:
-                await self.trainer.set_erg(rounded)
+                await trainer.set_erg(rounded)
             elif mode == Mode.RESISTANCE:
-                await self.trainer.set_resistance(rounded)
+                await trainer.set_resistance(rounded)
             else:
-                await self.trainer.set_slope(rounded)
+                await trainer.set_slope(rounded)
         except Exception as exc:
             log.warning("trainer command failed (%s %g): %s", mode.value, rounded, exc)
             self.last_command = None
             return None
         self.last_command = (mode, rounded)
         self._last_sent_at = now
+        self._sent_to = trainer
         return self.last_command

@@ -10,9 +10,18 @@ into `main` releases it. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
 ### Added
 - During a workout, a single beep marks the moment the next interval starts, after the two
   beeps 5 s before it. It follows the same **Settings → Ride** switch as the other cues.
+
+### Fixed
+- "Workout complete: keep riding or press Finish" now shows in the ride status (ride screen and
+  mini overlay) once the last interval ends; before, the message was never displayed.
+- Upload and profile-sync notifications show only the outcome of your own action: with the ride
+  screen open on a Mac and an iPad, one no longer shows the other's messages.
+- Finishing an unfinished session from the recovery dialog now reports the upload result.
 
 ## [0.9.0] - 2026-12-12
 

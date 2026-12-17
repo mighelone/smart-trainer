@@ -73,7 +73,7 @@ def _register_setup_pages(ctx: AppContext) -> None:
     def history_page() -> None:
         """History page: recorded sessions and manual upload."""
         frame(ctx, "History")
-        HistoryPage(engine.store, engine.sync, engine.messages)
+        HistoryPage(engine.store, engine.sync)
 
     @ui.page("/settings")
     def settings_page() -> None:
@@ -81,7 +81,6 @@ def _register_setup_pages(ctx: AppContext) -> None:
         dark = frame(ctx, "Settings")
         SettingsPage(
             engine.sync,
-            engine.messages,
             ctx.settings,
             engine.set_spiral_guard,
             engine.set_virtual_shifting,
