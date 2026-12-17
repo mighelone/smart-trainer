@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from typing import Protocol
 
 from smart_trainer.ble.device import (
     ActionCallback,
     ButtonAction,
+    ControllableTrainer,
     Device,
     ReadingCallback,
     ShiftCallback,
@@ -16,9 +17,6 @@ from smart_trainer.ble.device import (
 )
 from smart_trainer.config import PairedDevice
 from smart_trainer.core.state import Assignment, ConnState, Role
-
-AssignmentListener = Callable[[Assignment, Device | None], None]
-"""Notified with the new assignment and the trainer device (if any) on every change."""
 
 
 class DeviceConfig(Protocol):
@@ -45,8 +43,8 @@ class DeviceHub(Mapping[str, Device]):
     """Active devices by id, plus their role assignment.
 
     The hub is the single owner of the role assignment: it is saved in its
-    :class:`DeviceConfig` and published as an immutable :attr:`assignment`. The hub
-    knows nothing about who consumes readings or assignments; it only calls the
+    :class:`DeviceConfig` and derived as an immutable :attr:`assignment` when asked. The
+    hub knows nothing about who consumes readings or button presses; it only calls the
     callbacks it is given.
     """
 
@@ -54,18 +52,15 @@ class DeviceHub(Mapping[str, Device]):
         self,
         config: DeviceConfig,
         on_reading: ReadingCallback,
-        on_change: AssignmentListener = lambda assignment, trainer: None,
         on_shift: ShiftCallback = lambda steps: None,
         on_action: ActionCallback = lambda action: None,
     ) -> None:
-        """Initialize the hub and apply the saved role assignment.
+        """Initialize the hub with the saved role assignment.
 
         Args:
             config (DeviceConfig): Pairings, role assignment and power source, persisted
                 on every change.
             on_reading (ReadingCallback): Subscribed to every added device's readings.
-            on_change (AssignmentListener): Called whenever the assignment changes
-                (including once now, with the saved assignment).
             on_shift (ShiftCallback): Called with the shifts of the device assigned as
                 shifter; shifts of any other device are ignored.
             on_action (ActionCallback): Called with non-shift button actions of the device
@@ -73,11 +68,9 @@ class DeviceHub(Mapping[str, Device]):
         """
         self._config = config
         self._on_reading = on_reading
-        self._on_change = on_change
         self._on_shift = on_shift
         self._on_action = on_action
         self._devices: dict[str, Device] = {}
-        self._notify()
 
     # ------------------------------------------------------------- Mapping API
     def __getitem__(self, device_id: str) -> Device:
@@ -125,7 +118,6 @@ class DeviceHub(Mapping[str, Device]):
             dev.subscribe_actions(lambda action, device_id=dev.id: self._acted(device_id, action))
         for role in roles or []:
             self._config.role_assignment[role.value] = dev.id
-        self._notify()
         dev.start()
 
     def pair(self, dev: Device, roles: list[Role]) -> None:
@@ -154,7 +146,6 @@ class DeviceHub(Mapping[str, Device]):
         for role, did in list(self._config.role_assignment.items()):
             if did == device_id:
                 del self._config.role_assignment[role]
-        self._notify()
         self._config.save()
 
     async def stop_all(self) -> None:
@@ -172,7 +163,6 @@ class DeviceHub(Mapping[str, Device]):
         """
         for role in roles:
             self._config.role_assignment[role.value] = device_id
-        self._notify()
         self._config.save()
 
     def set_power_source(self, source: str) -> None:
@@ -183,7 +173,6 @@ class DeviceHub(Mapping[str, Device]):
         """
         self._config.power_source = source
         self._config.save()
-        self._notify()
 
     def _shifted(self, device_id: str, steps: int) -> None:
         """Forward a shift if it comes from the device assigned as shifter.
@@ -207,10 +196,6 @@ class DeviceHub(Mapping[str, Device]):
         """
         if self.assignment.get(Role.SHIFTER) == device_id:
             self._on_action(action)
-
-    def _notify(self) -> None:
-        """Tell the listener the assignment (or the trainer device) may have changed."""
-        self._on_change(self.assignment, self.device_for(Role.TRAINER))
 
     # ------------------------------------------------------------------ queries
     @property
@@ -241,11 +226,13 @@ class DeviceHub(Mapping[str, Device]):
         did = self.assignment.get(role)
         return self._devices.get(did) if did else None
 
-    def trainer_connected(self) -> bool:
-        """Whether the assigned trainer is connected.
+    def connected_trainer(self) -> ControllableTrainer | None:
+        """The assigned trainer, if it is connected and can be controlled.
 
         Returns:
-            bool: ``True`` if a trainer is assigned and connected.
+            ControllableTrainer | None: The trainer to send commands to, or ``None``.
         """
         device = self.device_for(Role.TRAINER)
-        return bool(device and device.state == ConnState.CONNECTED)
+        if isinstance(device, ControllableTrainer) and device.state == ConnState.CONNECTED:
+            return device
+        return None

@@ -81,7 +81,7 @@ async def test_set_target_switches_mode_and_sends_its_value(
     controller, trainer, mode, value, command
 ):
     controller.set_target(mode, value)
-    await controller.apply(Snapshot(cadence=90, power=100), connected=True, now=0.0)
+    await controller.apply(Snapshot(cadence=90, power=100), _as_trainer(trainer), now=0.0)
     assert controller.mode == mode and controller.target_for(mode) == value
     assert _last(trainer) == command
 
@@ -123,21 +123,23 @@ def trainer() -> _Trainer:
 def controller(trainer) -> TrainerController:
     """ERG at 250 W on trainer power, with the spiral guard on."""
     controller = TrainerController(PowerMatch(), SpiralGuard())
-    controller.trainer = cast(ControllableTrainer, trainer)
-    controller.use_pedals = False  # trainer power: the ERG command is the target itself
     controller.set_target(Mode.ERG, 250)
     return controller
 
 
 async def _ride(
-    controller: TrainerController, cadences: list[float | None], t0: float = 0.0
+    controller: TrainerController, trainer: _Trainer, cadences: list[float | None], t0: float = 0.0
 ) -> float:
     """One apply per second at the given cadences; returns the next time."""
     now = t0
     for cad in cadences:
-        await controller.apply(Snapshot(cadence=cad, power=100), connected=True, now=now)
+        await controller.apply(Snapshot(cadence=cad, power=100), _as_trainer(trainer), now=now)
         now += 1.0
     return now
+
+
+def _as_trainer(trainer: _Trainer) -> ControllableTrainer:
+    return cast(ControllableTrainer, trainer)
 
 
 def _last(trainer: _Trainer) -> tuple[str, float]:
@@ -155,15 +157,15 @@ def _last(trainer: _Trainer) -> tuple[str, float]:
 async def test_erg_target_is_held(controller, trainer, guard, cadences):
     if not guard:
         controller.set_spiral_guard(None)
-    await _ride(controller, cadences)
+    await _ride(controller, trainer, cadences)
     assert not controller.erg_released
     assert set(trainer.sent) == {("erg", 250)}
 
 
 async def test_collapsed_cadence_releases_erg_to_a_flat_road(controller, trainer):
-    now = await _ride(controller, [90, 45, 45, 45])  # under 50 since t=1: 2 s at t=3
+    now = await _ride(controller, trainer, [90, 45, 45, 45])  # under 50 since t=1: 2 s at t=3
     assert not controller.erg_released
-    await _ride(controller, [45], now)  # 3 s at t=4
+    await _ride(controller, trainer, [45], now)  # 3 s at t=4
     assert controller.erg_released
     assert _last(trainer) == ("slope", SPIRAL_RELEASE_SLOPE)
     assert (
@@ -172,51 +174,50 @@ async def test_collapsed_cadence_releases_erg_to_a_flat_road(controller, trainer
 
 
 async def test_erg_resumes_only_after_spinning_up(controller, trainer):
-    now = await _ride(controller, [30, 30, 30, 30])
+    now = await _ride(controller, trainer, [30, 30, 30, 30])
     assert controller.erg_released
-    now = await _ride(
-        controller, [60, 60, 60, 60, 60], now
-    )  # between the thresholds: stays released
+    # between the thresholds: stays released
+    now = await _ride(controller, trainer, [60, 60, 60, 60, 60], now)
     assert controller.erg_released
-    now = await _ride(controller, [75, 75, 50, 75, 75], now)  # interrupted: the 2 s start over
+    # interrupted: the 2 s start over
+    now = await _ride(controller, trainer, [75, 75, 50, 75, 75], now)
     assert controller.erg_released
-    await _ride(controller, [75], now)
+    await _ride(controller, trainer, [75], now)
     assert not controller.erg_released
     assert _last(trainer) == ("erg", 250)  # straight back to the full target
 
 
-async def test_missing_cadence_keeps_a_release(controller):
-    now = await _ride(controller, [30, 30, 30, 30])
-    await _ride(controller, [None] * 5, now)
+async def test_missing_cadence_keeps_a_release(controller, trainer):
+    now = await _ride(controller, trainer, [30, 30, 30, 30])
+    await _ride(controller, trainer, [None] * 5, now)
     assert controller.erg_released
 
 
 async def test_turning_the_guard_off_resumes_erg(controller, trainer):
-    now = await _ride(controller, [30, 30, 30, 30])
+    now = await _ride(controller, trainer, [30, 30, 30, 30])
     assert controller.erg_released
     controller.set_spiral_guard(None)
-    await _ride(controller, [30], now)
+    await _ride(controller, trainer, [30], now)
     assert not controller.erg_released and _last(trainer) == ("erg", 250)
 
 
 async def test_leaving_erg_clears_the_release(controller, trainer):
-    now = await _ride(controller, [30, 30, 30, 30])
+    now = await _ride(controller, trainer, [30, 30, 30, 30])
     assert controller.erg_released
     controller.set_mode(Mode.RESISTANCE)
-    now = await _ride(controller, [30], now)
+    now = await _ride(controller, trainer, [30], now)
     assert not controller.erg_released and _last(trainer)[0] == "resistance"
     controller.set_mode(Mode.ERG)  # back in ERG: a fresh 3 s are needed before releasing again
-    await _ride(controller, [30, 30], now)
+    await _ride(controller, trainer, [30, 30], now)
     assert not controller.erg_released and _last(trainer) == ("erg", 250)
 
 
-async def test_power_matching_restarts_clean_after_a_release(controller):
-    controller.use_pedals = True
+async def test_power_matching_restarts_clean_after_a_release(controller, trainer):
     controller.matcher.integral = 40.0  # built up while grinding under target
     controller.matcher.ratio = 1.05
-    now = await _ride(controller, [30, 30, 30, 30])
+    now = await _ride(controller, trainer, [30, 30, 30, 30])
     assert controller.erg_released
-    await _ride(controller, [80, 80, 80], now)
+    await _ride(controller, trainer, [80, 80, 80], now)
     assert not controller.erg_released
     assert controller.matcher.integral == 0.0
     assert controller.matcher.ratio == 1.05  # the learned calibration is kept
@@ -227,23 +228,22 @@ async def test_power_matching_restarts_clean_after_a_release(controller):
 def geared(trainer) -> TrainerController:
     """Slope mode at 2 % with virtual shifting on, in the real gear."""
     controller = TrainerController(PowerMatch(), gearbox=VirtualGearbox(rider_kg=lambda: 75.0))
-    controller.trainer = cast(ControllableTrainer, trainer)
     controller.set_target(Mode.SLOPE, 2.0)
     return controller
 
 
 async def test_slope_is_sent_for_the_virtual_gear(geared, trainer):
     snap = Snapshot(cadence=90, power=200, measured_speed_kmh=30.0)
-    await geared.apply(snap, connected=True, now=0.0)
+    await geared.apply(snap, _as_trainer(trainer), now=0.0)
     assert _last(trainer) == ("slope", 2.0)  # real gear: the road grade itself
     geared.shift(2)
-    await geared.apply(snap, connected=True, now=1.0)
+    await geared.apply(snap, _as_trainer(trainer), now=1.0)
     expected = VirtualGearbox(rider_kg=lambda: 75.0, gear=NEUTRAL_GEAR + 2).grade_for(2.0, 30.0)
     assert _last(trainer) == ("slope", round(expected, 1))
     assert expected > 2.0
 
 
-async def test_gears_use_the_measured_speed_not_the_virtual_one(geared):
+async def test_gears_use_the_measured_speed_not_the_virtual_one(geared, trainer):
     geared.shift(2)
     _, grade = geared.compute(Snapshot(speed_kmh=10.0, measured_speed_kmh=30.0))
     assert grade == geared.gearbox.grade_for(2.0, 30.0)
@@ -264,7 +264,7 @@ async def test_erg_ignores_shifts(geared, trainer):
     assert not geared.shifting
     geared.shift(3)
     await geared.apply(
-        Snapshot(cadence=90, power=200, measured_speed_kmh=30.0), connected=True, now=0.0
+        Snapshot(cadence=90, power=200, measured_speed_kmh=30.0), _as_trainer(trainer), now=0.0
     )
     assert _last(trainer) == ("erg", 220.0)
     geared.set_target(Mode.SLOPE, 2.0)
@@ -329,22 +329,22 @@ def test_resistance_levels_step_like_a_cassette():
 @pytest.mark.parametrize("gearbox", [None, VirtualGearbox(rider_kg=lambda: 75.0)])
 async def test_shifting_steps_the_resistance(trainer, gearbox, start, steps, expected):
     controller = TrainerController(PowerMatch(), gearbox=gearbox)
-    controller.trainer = cast(ControllableTrainer, trainer)
     controller.set_target(Mode.RESISTANCE, start)
     assert controller.shifting
     for step in steps:
         controller.shift(step)
-    await controller.apply(Snapshot(cadence=90, power=200), connected=True, now=0.0)
+    await controller.apply(Snapshot(cadence=90, power=200), _as_trainer(trainer), now=0.0)
     assert _last(trainer) == ("resistance", expected)
     assert gearbox is None or gearbox.gear == NEUTRAL_GEAR
 
 
 async def test_without_a_gearbox_shifting_does_nothing(trainer):
     controller = TrainerController(PowerMatch())
-    controller.trainer = cast(ControllableTrainer, trainer)
     controller.set_target(Mode.SLOPE, 2.0)
     controller.shift(2)
-    await controller.apply(Snapshot(cadence=90, measured_speed_kmh=30.0), connected=True, now=0.0)
+    await controller.apply(
+        Snapshot(cadence=90, measured_speed_kmh=30.0), _as_trainer(trainer), now=0.0
+    )
     assert not controller.shifting and _last(trainer) == ("slope", 2.0)
 
 
@@ -397,6 +397,42 @@ async def test_a_failed_command_is_logged_with_what_was_sent(controller, trainer
 
     trainer.set_erg = dropped
     with caplog.at_level(logging.WARNING):
-        sent = await controller.apply(Snapshot(cadence=90, power=250), connected=True, now=0.0)
+        sent = await controller.apply(
+            Snapshot(cadence=90, power=250), _as_trainer(trainer), now=0.0
+        )
     assert sent is None
     assert "trainer command failed (erg 250): disconnected" in caplog.text
+
+
+# ------------------------------------------------------------------ trainer and power source
+@pytest.mark.parametrize(
+    ("pedal_power", "command"),
+    [
+        (240.0, ("erg", 264)),  # pedals are the power source: matched with the learned ratio
+        (None, ("erg", 250)),  # trainer power (or the pedals dropped out): the target itself
+    ],
+)
+async def test_erg_matches_pedal_power_only_when_the_snapshot_has_it(
+    controller, trainer, pedal_power, command
+):
+    controller.matcher.ratio = 1.056
+    snap = Snapshot(cadence=90, power=240, pedal_power=pedal_power)
+    await controller.apply(snap, _as_trainer(trainer), now=0.0)
+    assert _last(trainer) == command
+
+
+async def test_no_trainer_sends_nothing_and_a_reconnect_gets_the_command(controller, trainer):
+    snap = Snapshot(cadence=90, power=250)
+    await controller.apply(snap, _as_trainer(trainer), now=0.0)
+    assert await controller.apply(snap, None, now=1.0) is None  # disconnected
+    assert await controller.apply(snap, _as_trainer(trainer), now=2.0) == (Mode.ERG, 250)
+    assert trainer.sent == [("erg", 250), ("erg", 250)]
+
+
+async def test_a_new_trainer_gets_the_command_at_once(controller, trainer):
+    snap = Snapshot(cadence=90, power=250)
+    await controller.apply(snap, _as_trainer(trainer), now=0.0)
+    other = _Trainer()
+    await controller.apply(snap, _as_trainer(other), now=1.0)  # unchanged, but a new trainer
+    await controller.apply(snap, _as_trainer(other), now=2.0)  # unchanged: not resent
+    assert trainer.sent == [("erg", 250)] and other.sent == [("erg", 250)]

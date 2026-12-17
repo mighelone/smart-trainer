@@ -146,7 +146,6 @@ class Engine:
         devices = DeviceHub(
             settings,
             on_reading=selector.on_reading,
-            on_change=controller.configure,
             on_shift=controller.shift,
             on_action=on_action,
         )
@@ -281,7 +280,7 @@ class Engine:
         if self._control is not None and not self._control.done():
             return  # the previous command is still in flight
         self._control = asyncio.create_task(
-            self.controller.apply(snapshot, self.devices.trainer_connected(), now_mono),
+            self.controller.apply(snapshot, self.devices.connected_trainer(), now_mono),
             name="trainer-command",
         )
         self._control.add_done_callback(_log_control_failure)
