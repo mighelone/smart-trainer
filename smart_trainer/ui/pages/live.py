@@ -82,7 +82,7 @@ def ride_status(live: LiveRide) -> list[str]:
         cad = fmt(snapshot.cadence)
         status.append(f"Cadence {ride.cadence_alert}: {cad} / {ride.cadence_target} rpm")
     status += snapshot.warnings
-    if devices.device_for(Role.TRAINER) and not devices.trainer_connected():
+    if devices.device_for(Role.TRAINER) and devices.connected_trainer() is None:
         status.append("Trainer disconnected: reconnecting…")
     shifter = devices.device_for(Role.SHIFTER)
     if isinstance(shifter, Shifter) and shifter.problem:

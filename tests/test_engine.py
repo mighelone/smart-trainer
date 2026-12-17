@@ -11,7 +11,7 @@ from smart_trainer.core.engine import Engine
 from smart_trainer.core.recorder import find_unfinished
 from smart_trainer.core.ride import FREE_RIDE_ERG_MIN_W, MAX_TICK_DT_S, RideState
 from smart_trainer.core.shifting import NEUTRAL_GEAR
-from smart_trainer.core.state import Role, Snapshot
+from smart_trainer.core.state import ConnState, Role, Snapshot
 from smart_trainer.core.workout import Step, Workout
 from smart_trainer.obc.protocol import ObcButton
 from smart_trainer.ui.context import LiveRide
@@ -64,6 +64,29 @@ async def test_trainer_power_source_no_matching(tmp_path):
         await _ride(engine, 40, 1_700_000_000)
         assert trainer.value == 200
         assert abs(world.true_power * 1.05 - 200) < 6
+
+
+async def test_choosing_trainer_power_stops_matching_on_the_next_tick(tmp_path):
+    async with _engine(tmp_path) as (engine, trainer, world):
+        engine.ride.start(Workout("T", [Step(300, 1.0)]))
+        await _ride(engine, 60, 1_700_000_000)
+        assert trainer.value != 200  # matching the pedals
+        engine.devices.set_power_source("trainer")
+        await _ride(engine, 1, 1_700_000_060)
+        assert trainer.value == 200
+
+
+async def test_a_disconnected_trainer_gets_the_target_when_it_is_back(tmp_path):
+    async with _engine(tmp_path, power_source="trainer") as (engine, trainer, world):
+        engine.ride.start(Workout("T", [Step(300, 1.0)]))
+        await _ride(engine, 2, 1_700_000_000)
+        trainer.state = ConnState.DISCONNECTED
+        engine.ride.set_erg(False)
+        await _ride(engine, 2, 1_700_000_002)
+        assert trainer.mode == "erg"  # nothing sent while away
+        trainer.state = ConnState.CONNECTED
+        await _ride(engine, 1, 1_700_000_004)
+        assert trainer.mode == "resistance"
 
 
 async def test_pedal_dropout_falls_back_to_trainer(tmp_path):
