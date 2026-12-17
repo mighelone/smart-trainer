@@ -10,6 +10,14 @@ into `main` releases it. See [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-17
+
+### Changed
+- The command-line install now names the released branch:
+  `uv tool install git+https://github.com/mighelone/smart-trainer@main`. If you installed it
+  that way before, run that command again with `--force` so `uv tool upgrade` keeps following
+  releases instead of the work in progress.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
@@ -264,7 +272,7 @@ into `main` releases it. See [Releasing](README.md#releasing).
 - Mac app (Apple Silicon) as a DMG, built and attached to GitHub Releases by the release workflow.
 - Installation guide ([INSTALL.md](INSTALL.md)).
 
-[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/mighelone/smart-trainer/compare/v0.10.1...HEAD
 [0.1.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.1.0
 [0.2.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.2.0
 [0.3.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.3.0
@@ -275,3 +283,5 @@ into `main` releases it. See [Releasing](README.md#releasing).
 [0.7.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.7.0
 [0.8.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.8.0
 [0.9.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.9.0
+[0.10.0]: https://github.com/mighelone/smart-trainer/releases/tag/v0.10.0
+[0.10.1]: https://github.com/mighelone/smart-trainer/releases/tag/v0.10.1

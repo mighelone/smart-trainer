@@ -12,14 +12,15 @@ Download the Mac app (Apple Silicon) from
 [Releases](https://github.com/mighelone/smart-trainer/releases), or install it from the command line:
 
 ```bash
-uv tool install git+https://github.com/mighelone/smart-trainer
+uv tool install git+https://github.com/mighelone/smart-trainer@main
 ```
 
 The Mac app isn't notarized by Apple, so macOS blocks its first launch. See **[INSTALL.md](INSTALL.md)**
 for how to open it, Bluetooth permission, updating, uninstalling and troubleshooting.
 
 ### Releasing
-Feature branches open PRs into `develop`, each adding a new version heading
+`develop` is the default branch, where work in progress lands; `main` holds only released
+versions. Feature branches open PRs into `develop`, each adding a new version heading
 `## [X.Y.Z] - YYYY-MM-DD` to [CHANGELOG.md](CHANGELOG.md), where the version comes from. Merging
 `develop` into `main` releases it: `.github/workflows/release.yml` builds the Apple Silicon DMG,
 tags the merge commit `vX.Y.Z` (a `X.Y.ZrcN` version is a pre-release) and attaches the DMG to
